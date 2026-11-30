@@ -1,4 +1,4 @@
-# User Study 1
+# User Study 2
 
 ## Study Goals
 - Is the design intuitive to use, can a user understand how to navigate the menus without having helped make them?
@@ -50,7 +50,7 @@
 | 1 | Create a legend for stock colors | No information to indicate what the colors mean exactly | Low |
 | 1 | Sort menu items by section in manager | It is currently only organized by id number which makes it hard to find certain items | Low |
 | 1 | Add guardrails from customer view to cashier view | Difficult for a first time user (not that that matters much on cashier view) | Low |
-| 5 | Add an “Add Ingredient” button | Adding ingredients are currently not supported which limits the user to current ingredients | Med |
 | 1 | Create a legend for stock colors | Both users initially struggled to understand stock colors | Low |
 | 5 | Add descriptive labels to inventory stock levels | Makes stock levels easier to understand without relying on color | Low |
+| 5 | Add an “Add Ingredient” button | Adding ingredients are currently not supported which limits the user to current ingredients | Med |
 
