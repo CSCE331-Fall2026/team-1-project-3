@@ -5,7 +5,7 @@ A publicly hosted web application for Panda Express that allows customers to ord
 ## Live Links
 
 - **Live Deployed app:** https://team-1-pos.onrender.com/
-- **Local Deployed app:** http://localhost:3000/
+- **Local Deployed app:** http://localhost:3001/
 - **Documentation:** https://team-1-project-3.ivin-98.workers.dev/
 - **Project board (backlog + burn-up):** https://github.com/orgs/CSCE331-Fall2026/projects/6/views/1
 
@@ -27,11 +27,21 @@ A publicly hosted web application for Panda Express that allows customers to ord
 - **Back-end:** Java/JDBC
 - **Database:** PostgreSQL on AWS
 - **Hosting service:** Render (app), Cloudflare (docs)
-- **Authentication:** Google Authenticator
+- **Authentication:** OAuth
 
 
 
 ## Running Locally
+
+**Script Prereqs:** To run the generation script, you will need openssl. To install, use the following:
+```bash
+sudo apt update
+sudo apt install openssl libssl-dev
+```
+For windows, instead use winget:
+```bash
+winget install ShiningLight.OpenSSL.Dev
+```
 
 **Prerequisites:** JDK 17+ and Node.js 18+. Maven is not needed; use the included `./mvnw` wrapper.
 
@@ -42,8 +52,9 @@ A publicly hosted web application for Panda Express that allows customers to ord
    export DB_NAME=...
    export DB_USER=...
    export DB_PASSWORD=...
+   export GEN_KEY="..."
    ```
-2. Run the whole app (API + site) at http://localhost:3001. This also builds the React client:
+2. Run the whole app (API + site) at http://localhost:3001 (this will redirect to http://127.0.0.1:3001). This also builds the React client:
    ```bash
    source set-env.sh && ./mvnw spring-boot:run
    ```
@@ -53,9 +64,34 @@ A publicly hosted web application for Panda Express that allows customers to ord
 cd client && npm run dev
 ```
 
+## Database Setup
+
+Scripts are in `src/sql-scripts/sql/`. Run them with `psql` (`source set-env.sh` first):
+```bash
+export PGHOST=$DB_HOST PGPORT=$DB_PORT PGDATABASE=$DB_NAME PGUSER=$DB_USER PGPASSWORD=$DB_PASSWORD
+```
+
+**Regenerate the database** (the normal workflow). It **drops every table** and reloads generated data, so never run it on a database whose data you want to keep. Run from the repository root:
+```bash
+./regen-data.sh
+```
+It loads the schema (`DesignSql.sql`), then builds and runs the generator and loads its seed data (`Script.sql`). `DesignSql.sql` already defaults `receipt.status` to `PENDING`, so no further status script is needed. Seeded receipts are history, so the generator writes them as `COMPLETED`; new checkouts get the default, `PENDING`, and show up in the kitchen queue.
+
+**Verify:**
+```bash
+psql -c "SELECT status, COUNT(*) FROM receipt GROUP BY status"   # only COMPLETED right after regenerating
+```
+Each new checkout then adds a `PENDING` receipt until the kitchen completes it.
+
+**Database tests** (`KitchenOrdersTest`, `ReceiptStatusSchemaTest`, `DatabaseConnectionTest`) run only when `TEST_DB_URL` is set, and they **drop or wipe every table**, so point it at a throwaway local database (`localhost`/`127.0.0.1` only); otherwise they are skipped. Load the schema into it first, since some of these tests only truncate tables:
+```bash
+psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -d scratch_db -f src/sql-scripts/sql/DesignSql.sql
+TEST_DB_URL=jdbc:postgresql://127.0.0.1:5432/scratch_db TEST_DB_USER=... TEST_DB_PASSWORD=... ./mvnw test
+```
+
 ## Deploying
 
-Render **Web Service** → connect this repo → Runtime **Docker** (builds the root `Dockerfile`). Under Environment, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`. Render sets `PORT` itself.
+Render **Web Service** → connect this repo → Runtime **Docker** (builds the root `Dockerfile`). Under Environment, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `GEN_KEY`. Render sets `PORT` itself.
 
 To test the image locally:
 ```bash

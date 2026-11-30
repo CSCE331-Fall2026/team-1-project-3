@@ -1,5 +1,6 @@
 package backend.api;
 
+import backend.models.KitchenOrderRecord;
 import backend.models.MenuRecord;
 import backend.models.ReceiptRecord;
 import backend.models.StockRecord;
@@ -11,9 +12,9 @@ public final class Dtos {
     }
 
     // ---- responses ----
-    public record MenuItem(int itemId, String name, long priceCents, int categoryId) {
+    public record MenuItem(int itemId, String name, long priceCents, int categoryId, String nutrition) {
         public static MenuItem of(MenuRecord r) {
-            return new MenuItem(r.getItemID(), r.getName(), Money.toCents(r.getPrice()), r.getCategoryID());
+            return new MenuItem(r.getItemID(), r.getName(), Money.toCents(r.getPrice()), r.getCategoryID(), r.getNutrition());
         }
     }
 
@@ -49,6 +50,17 @@ public final class Dtos {
         }
     }
 
+    /** status is "PENDING" or "COMPLETED"; orderId is the receipt ID. */
+    public record KitchenOrder(int orderId, String timestamp, String status, java.util.List<Line> items) {
+        public record Line(int itemId, String name, int quantity) {
+        }
+
+        public static KitchenOrder of(KitchenOrderRecord r) {
+            return new KitchenOrder(r.receiptId(), r.timestamp(), r.status(),
+                    r.items().stream().map(l -> new Line(l.itemId(), l.name(), l.quantity())).toList());
+        }
+    }
+
     public record XPoint(String hour, long orders, long revenueCents) {
         public static XPoint of(XRecord r) {
             return new XPoint(r.getHour(), r.getQuantity(), Math.round(r.getRevenue() * 100));
@@ -56,7 +68,8 @@ public final class Dtos {
     }
 
     // ---- requests (boxed types so a missing field arrives as null and can be rejected) ----
-    public record CheckoutRequest(Integer locationId, Integer userId, java.util.List<Line> items) {
+    // AI generated, fixes from Pablo's review on PR #69, removed userId since the server takes it from the token
+    public record CheckoutRequest(Integer locationId, java.util.List<Line> items) {
         public record Line(Integer itemId, Integer quantity, Long listPriceCents, Long totalCents) {
         }
     }

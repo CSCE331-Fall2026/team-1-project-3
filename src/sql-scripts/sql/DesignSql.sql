@@ -17,13 +17,15 @@ DROP TABLE IF EXISTS inventory;
 DROP TABLE IF EXISTS user_timetable;
 DROP TABLE IF EXISTS app_user;
 DROP TYPE IF EXISTS user_perm;
+DROP TYPE IF EXISTS order_status;
 DROP TABLE IF EXISTS category;
 DROP TABLE IF EXISTS location;
 
 -- ENUM CREATION
 DO $$
 BEGIN
-    CREATE TYPE user_perm AS ENUM ('Cashier', 'Manager');
+    CREATE TYPE user_perm AS ENUM ('Cashier', 'Manager', 'Kitchen');
+    CREATE TYPE order_status AS ENUM ('PENDING', 'COMPLETED');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
@@ -47,6 +49,7 @@ CREATE TABLE category (
 -- Named app_user to avoid PostgreSQL reserved keyword issues
 CREATE TABLE app_user (
     user_id INTEGER PRIMARY KEY,
+    username VARCHAR(64) NOT NULL UNIQUE,
     name VARCHAR(64) NOT NULL,
     password VARCHAR(255) NOT NULL,
     perms user_perm NOT NULL
@@ -137,6 +140,8 @@ CREATE TABLE receipt (
     user_id INTEGER,
     receipt_timestamp TIMESTAMP NOT NULL,
     customer VARCHAR(64),
+    -- New checkouts omit status and start PENDING; the generator writes seeded history as COMPLETED explicitly.
+    status order_status NOT NULL DEFAULT 'PENDING',
 
     CONSTRAINT fk_receipt_location
         FOREIGN KEY (location_id)
@@ -187,6 +192,9 @@ CREATE INDEX idx_receipt_location_id
 
 CREATE INDEX idx_receipt_user_id
     ON receipt(user_id);
+
+CREATE INDEX idx_receipt_pending
+    ON receipt(receipt_id) WHERE status = 'PENDING';
 
 CREATE INDEX idx_receipt_item_receipt_id
     ON receipt_item(receipt_id);
