@@ -20,9 +20,9 @@
 ## Participant Results & Observations
 
 ### Participant A – Kitchen Staff (session run by: Pablo Almanza)
-- Likert ratings: 
-- Notable quotes:
-- Observed behavior (hesitations, errors, friction):
+- Likert ratings: Strongly Agree, Agree, Agree, Agree
+- Notable quotes: "I feel like the information was presented very simple and I was able to understand everything just fine.”, “I would say that this section of the POS seems complete.”
+- Observed behavior (hesitations, errors, friction): The user was able to complete all of the designated tasks. The user initially took a moment to understand what the different inventory colors represented but was able to figure it out after reading the information presented.
 
 ### Participant B – Manager (session run by: Ashley Hoang)
 - Likert ratings: Agree, Strongly Agree, Strongly Agree, Strongly Agree
@@ -51,5 +51,6 @@
 | 1 | Sort menu items by section in manager | It is currently only organized by id number which makes it hard to find certain items | Low |
 | 1 | Add guardrails from customer view to cashier view | Difficult for a first time user (not that that matters much on cashier view) | Low |
 | 5 | Add an “Add Ingredient” button | Adding ingredients are currently not supported which limits the user to current ingredients | Med |
-
+| 1 | Create a legend for stock colors | Both users initially struggled to understand stock colors | Low |
+| 5 | Add descriptive labels to inventory stock levels | Makes stock levels easier to understand without relying on color | Low |
 
