@@ -155,18 +155,18 @@ export default function Cashier({ onChangeView }) {
 
         <aside className="flex flex-col gap-[5px] min-h-0">
           <fieldset className={`${COL} flex-1 items-stretch`} disabled={locked}>
+            {menuStatus === "ready" && <p className="mt-2.5 text-[22px] font-bold">Total Price: {money(total)}</p>}
             {cartLines.map((line) => (
               <div className="flex gap-[5px] items-center" key={line.id}>
                 {/* Unchecking removes the line, as in the original */}
-                <button onClick={() => removeLine(line.id)}>X</button>
+                <button className="border-none text-gray-500 hover:text-black" onClick={() => removeLine(line.id)}>x</button>
                 <label className="flex-1 text-[20px]">
                   {describeLine(line)}
                 </label>
-                <button onClick={() => changeQuantity(line.id, -1)}>-</button>
+                <button className="" onClick={() => changeQuantity(line.id, -1)}>-</button>
                 <button onClick={() => changeQuantity(line.id, 1)}>+</button>
               </div>
             ))}
-            {menuStatus === "ready" && <p className="mt-2.5 text-[22px] font-bold">Total Price: {money(total)}</p>}
           </fieldset>
           <button disabled={locked || menuStatus === "loading" || !cartLines.length} onClick={confirmCheckout}>
             Checkout
