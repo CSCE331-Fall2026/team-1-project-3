@@ -328,14 +328,16 @@ export default function Customer({ onChangeView }) {
           <fieldset className={`${COL} flex-1 items-stretch`} disabled={locked}>
             {menuStatus === "ready" && <p className="mt-2.5 text-[22px] font-bold">Total Price: {money(total)}</p>}
             {cartLines.map((line) => (
-              <div className="flex gap-[5px] items-center" key={line.id}>
+              <div className="flex flex-col gap-[5px] items-center border-1 shadow-lg border-gray-200 px-5 py-2" key={line.id}>
                 {/* Unchecking removes the line, as in the original */}
-                <label className="flex-1 text-[20px]">
-                  <input type="checkbox" checked onChange={() => removeLine(line.id)} />
-                  {describeLine(line)}
-                </label>
-                <button onClick={() => changeQuantity(line.id, -1)}>-</button>
-                <button onClick={() => changeQuantity(line.id, 1)}>+</button>
+                <div className="flex flex-row gap-[5px] items-center w-full py-2">
+                  <span>
+                    <label className="flex-1 text-[20px]">{describeLine(line)}</label>
+                  </span>
+                  <button onClick={() => changeQuantity(line.id, -1)}>-</button>
+                  <button onClick={() => changeQuantity(line.id, 1)}>+</button>
+                </div>
+                <button className={BUTTON_TWO} onClick={() => removeLine(line.id)}>Remove</button>
               </div>
             ))}
           </fieldset>
