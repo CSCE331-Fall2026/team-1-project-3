@@ -457,16 +457,27 @@ function StockTab({ notify, ask }) {
   return (
     <div>
       <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
-    <ul>
-      {items?.map((i) => (
-        <li key={i.inventoryId} className={ROW} style={{ background: stockColor(i) }}>
-          <span className={INFO}>
-            {`#${i.inventoryId} ${i.name}:\n- Stock: ${i.stock}\n- Minimum Stock: ${i.minStock}\n- Next Shipment: ${i.nextShipment}\n- Shelf Life: ${i.shelfLife}`}
-          </span>
-          <button disabled={busyId === i.inventoryId} onClick={() => changeStock(i)}>Change Stock</button>
-        </li>
-      ))}
-    </ul>
+
+      <fieldset style={{ border: "1px solid #000", padding: "8px", marginBottom: "16px" }}>
+        <legend>Stock Levels</legend>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FFFFFF", display: "inline-block", marginRight: 8 }}></div>
+        <label>Well Stocked</label>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FFCC00", display: "inline-block", marginLeft: 16, marginRight: 8 }}></div>
+        <label>Near Minimum Stock</label>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FF3333", display: "inline-block", marginLeft: 16, marginRight: 8 }}></div>
+        <label>Below Minimum Stock</label>
+      </fieldset>
+
+      <ul>
+        {items?.map((i) => (
+          <li key={i.inventoryId} className={ROW} style={{ background: stockColor(i) }}>
+            <span className={INFO}>
+              {`#${i.inventoryId} ${i.name}:\n- Stock: ${i.stock}\n- Minimum Stock: ${i.minStock}\n- Next Shipment: ${i.nextShipment}\n- Shelf Life: ${i.shelfLife}`}
+            </span>
+            <button disabled={busyId === i.inventoryId} onClick={() => changeStock(i)}>Change Stock</button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
