@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -11,28 +11,108 @@ const TOOLBAR_TITLE = "text-[20px] font-bold";
 const ROW = "flex gap-2.5 items-center px-2.5 py-[5px] border-b border-[#ddd]";
 const INFO = "flex-1 whitespace-pre-line font-bold text-black";
 
-const LOAD_FAILED = ["Manager Load Failed", "The manager data could not be loaded.",
-  "Please check the database connection and try again."];
+const LOAD_FAILED = ["Manager Load Failed", "The manager data could not be loaded.", "Please check the database connection and try again."];
+const POLL_MS = 10_000;
+const TIMEOUT_MS = 15_000;
+
+export function createLoader(load, onResult, timeoutMs = TIMEOUT_MS) {
+  let controller = null;
+  let queued = false;
+  let stopped = false;
+  const reload = () => {
+    if (stopped) return;
+    if (controller) { queued = true; return; }
+    const current = (controller = new AbortController());
+    const timer = setTimeout(() => current.abort(new DOMException("The request timed out.", "TimeoutError")), timeoutMs);
+    load(current.signal)
+      .then(
+        // api() turns an abort mid-body into a null success, so an aborted request never counts as data.
+        (data) => !stopped && (current.signal.aborted ? onResult(current.signal.reason) : onResult(null, data)),
+        (err) => {
+          if (!stopped && err.name !== "AbortError") onResult(err);
+        })
+      .finally(() => {
+        clearTimeout(timer);
+        controller = null;
+        if (queued) { queued = false; reload(); }
+      });
+  };
+  return { reload, stop() { stopped = true; controller?.abort(); } };
+}
 
 // Fetch-on-mount hook (replaces runQuery + the controllerActive guard).
 function useApi(path, notify) {
-  const [data, setData] = useState(null);
+  const [state, setState] = useState({ data: null, error: null, loading: true,});
+  const loader = useRef(null);
+
   const reload = useCallback(() => {
-    const controller = new AbortController();
-    api(path, { signal: controller.signal })
-      .then(setData)
-      .catch((err) => err.name !== "AbortError" && notify(...LOAD_FAILED));
-    return () => controller.abort();
-  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => reload(), [reload]);
-  return { data, setData, reload };
+    setState((s) => ({ ...s, loading: true, error: null }));
+    loader.current?.reload();
+  }, []);
+
+  const setData = useCallback((updater) => {
+    setState((s) => ({
+      ...s,
+      data: typeof updater === "function"
+        ? updater(s.data)
+        : updater,
+    }));
+  }, []);
+
+  useEffect(() => {
+    const l = createLoader(
+      (signal) => api(path, { signal }),
+      (error, data) => {
+        if (error) {
+          setState((s) => ({
+            ...s,
+            error,
+            loading: false,
+          }));
+
+          if (error.name !== "AbortError") {
+            notify?.(...LOAD_FAILED);
+          }
+        } else {
+          setState({ data, error: null, loading: false, });
+        }
+      }
+    );
+
+    loader.current = l;
+    l.reload();
+
+    return () => {
+      l.stop();
+      loader.current = null;
+    };
+  }, [path, notify]);
+
+  return { ...state, reload, setData };
+}
+
+function LoadBar({ loading, error, hasData, reload }) {
+  if (loading && !hasData) {
+    return <p>Loading...</p>;
+  }
+
+  return (
+    <div className="flex gap-3 items-center mb-3">
+      <button onClick={reload} disabled={loading}>{loading ? "Refreshing..." : error ? "Retry" : "Refresh"}</button>
+      {error && (
+        <span role="alert" className="text-[#b00020] font-bold">
+          {hasData ? "Could not refresh; showing the last loaded data. " : "Could not load data. "}
+        </span>
+      )}
+    </div>
+  );
 }
 
 const dbError = (notify, op, details) => notify("Database Error", `Unable to ${op}`, details);
 
 /* ------------------------------ Menu Items ------------------------------ */
 function MenuTab({ notify, ask }) {
-  const { data: items, setData, reload } = useApi("/manager/menu", notify);
+  const { data: items, loading, error, reload, setData } = useApi("/manager/menu", notify);
   const [busyId, setBusyId] = useState(null);
 
   async function editItem(item) { 
@@ -313,7 +393,11 @@ function MenuTab({ notify, ask }) {
   }
 
   return (
+    
     <>
+    <div>
+      <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
+    
       <div className={TOOLBAR}>
         <button disabled={busyId === "add"} onClick={addItem}>Add Menu Item</button>
       </div>
@@ -326,6 +410,8 @@ function MenuTab({ notify, ask }) {
           </li>
         ))}
       </ul>
+
+    </div>
     </>
   );
 }
@@ -337,7 +423,7 @@ const stockColor = ({ stock, minStock }) =>
   stock < minStock ? "#FF3333" : stock <= Math.floor(minStock * 1.5) ? "#FFCC00" : "#FFFFFF";
 
 function StockTab({ notify, ask }) {
-  const { data: items, setData } = useApi("/manager/stock", notify);
+  const { data: items, loading, error, reload, setData } = useApi("/manager/stock", notify);
   const [busyId, setBusyId] = useState(null);
 
   async function changeStock(item) {
@@ -369,6 +455,8 @@ function StockTab({ notify, ask }) {
   }
 
   return (
+    <div>
+      <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
     <ul>
       {items?.map((i) => (
         <li key={i.inventoryId} className={ROW} style={{ background: stockColor(i) }}>
@@ -379,15 +467,20 @@ function StockTab({ notify, ask }) {
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 
 /* ------------------------------ Bar charts (Items Sold / Product Usage) ------------------------------ */
 function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, ask }) {
   const [chart, setChart] = useState({ title, rows: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const load = useCallback(async (range) => {
     const qs = range ? `?start=${encodeURIComponent(range.start)}&end=${encodeURIComponent(range.end)}` : "";
+    setLoading(true);
+    setError(null);
     try {
       const rows = await api(`/manager/${endpoint}${qs}`);
       setChart({
@@ -395,7 +488,10 @@ function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, a
         rows: rows.map((r) => ({ label: r.label ?? `#${r.id}-${r.name} ${r.value}`, value: r.value })),
       });
     } catch {
+      setError(null);
       notify(...(range ? failure : LOAD_FAILED));
+    } finally {
+      setLoading(false);
     }
   }, [endpoint]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(null); }, [load]);
@@ -415,7 +511,8 @@ function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, a
   }
 
   return (
-    <>
+    <><div>
+      <LoadBar loading={loading} error={error} hasData={chart.rows !== null} reload={() => load(null)}/>
       <div>
         <DateRangePicker label="Change Time Period" granularity="day" onChange={changePeriod}/>
       </div>
@@ -435,13 +532,13 @@ function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, a
           </ResponsiveContainer>
         </div>
       )}
-    </>
+    </div></>
   );
 }
 
 /* ------------------------------ Order History ------------------------------ */
 function ReceiptsTab({ notify }) {
-  const { data: rows } = useApi("/manager/receipts", notify);
+  const { data: rows, loading, error, reload, setData } = useApi("/manager/receipts", notify);
   const receipts = [];
   for (const r of rows ?? []) {
     let g = receipts.at(-1);
@@ -450,6 +547,8 @@ function ReceiptsTab({ notify }) {
   }
   return (
     <div>
+      <LoadBar loading={loading} error={error} hasData={rows !== null} reload={reload} />
+
       {receipts.map((g) => (
         <details className="border border-[grey] rounded-[10px] mb-1.5 px-3 py-1.5" key={g.id} name="receipts">
           <summary className="cursor-pointer font-bold">Receipt {g.id}</summary>
@@ -460,6 +559,7 @@ function ReceiptsTab({ notify }) {
           <p className="my-1.5 text-[#666]">{g.timestamp}</p>
         </details>
       ))}
+
     </div>
   );
 }
@@ -517,7 +617,7 @@ export default function Manager({ onChangeView }) {
   const [notice, setNotice] = useState(null);
   const [dialog, setDialog] = useState(null);
 
-  const notify = (title, header, details) => setNotice({ id: Date.now(), title, header, details });
+  const notify = useCallback((title, header, details) => { setNotice({ id: Date.now(), title, header, details });}, []);
   // Promise-based prompt: mirrors Dialog.showAndWait() so the tab code reads like the Java.
   const ask = (config) => new Promise((resolve) => setDialog({ ...config, resolve }));
   const closeDialog = (value) => { dialog.resolve(value); setDialog(null); };
