@@ -158,8 +158,8 @@ export default function Cashier({ onChangeView }) {
             {cartLines.map((line) => (
               <div className="flex gap-[5px] items-center" key={line.id}>
                 {/* Unchecking removes the line, as in the original */}
+                <button onClick={() => removeLine(line.id)}>X</button>
                 <label className="flex-1 text-[20px]">
-                  <input type="checkbox" checked onChange={() => removeLine(line.id)} />
                   {describeLine(line)}
                 </label>
                 <button onClick={() => changeQuantity(line.id, -1)}>-</button>
