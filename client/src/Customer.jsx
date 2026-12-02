@@ -7,6 +7,8 @@ import { Notice } from "./ui.jsx";
 import BowlImg from './resources/Bowl.avif';
 import PlateImg from './resources/Plate.avif';
 import BiggerPlateImg from './resources/BiggerPlate.avif';
+import LoginIcon from './resources/login_icon.svg?react';
+import pandaImg from './resources/PandaExpress.png';
 
 const images = import.meta.glob("/src/resources/*", {
   eager: true,
@@ -21,7 +23,7 @@ const GRID_TITLE = "p-2.5 text-[22px] text-center font-bold w-full";
 const MEAL_GRID_TITLE = "p-2.5 text-[22px] text-center font-bold w-full flex items-center justify-between";
 const COL = "flex flex-col gap-[5px] border border-gray-300 p-[15px] overflow-auto min-w-0";
 const BUTTON_TWO = "bg-brand px-4 py-2 text-white hover:bg-brand2 border-none";
-const MENU_TILE = "border-1 shadow-lg border-gray-200 flex flex-col items-center gap-2 rounded-[10px] hover:border-brand hover:shadow-none";
+const MENU_TILE = "border-1 shadow-lg border-gray-200 flex flex-col items-center gap-2 rounded-[10px] hover:border-brand hover:shadow-none px-5 py-3";
 const SELECTED = "border-2 border-brand flex flex-col items-center rounded-[10px]";
 const DISABLED = "text-gray-500 border-gray-500 bg-gray-200 flex flex-col items-center rounded-[10px]"
 const INFO = "absolute top-1 left-1 rounded-full border-gray-500 text-gray-500 !text-[10px] !min-h-0 !px-1.5 !py-0.75 hover:border-gray-900 hover:text-gray-900 hover:font-bold";
@@ -225,7 +227,7 @@ export default function Customer({ onChangeView }) {
         )}
       </h3>
       <div className={GRID}>
-                {menu.filter((r) => r.categoryId === category).map((r) => {
+            {menu.filter((r) => r.categoryId === category).map((r) => {
           const imageSrc = images[`/src/resources/${r.name.replace(/\s+/g, "")}.avif`];
           return (
           <div key={r.itemId} className={`${isSelected(r) ? (SELECTED) : pendingMains.length === MEAL_SIZES[selectedSize].mains && selectedSize != "BOWL" && r.categoryId === CATEGORY.MAIN ? (DISABLED) : (MENU_TILE)} relative`} 
@@ -260,7 +262,11 @@ export default function Customer({ onChangeView }) {
   return (
     <div className="flex h-dvh overflow-hidden [&_button]:text-[20px] [&_button]:min-h-[30px]">
  
-      <nav className="flex flex-col bg-brand" role="tablist">
+      <nav className="min-h-screen items-center justify-between py-3 flex flex-col bg-brand" role="tablist">
+        <div className="p-3">
+          <img className="size-20"src={pandaImg}/>
+        </div>
+        <div className="flex flex-1 flex-col items-center gap-2">
         {tabs.map(([name], i) => (
           <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px]
           font-bold text-[#d89490] hover:text-white aria-selected:text-white"
@@ -271,7 +277,13 @@ export default function Customer({ onChangeView }) {
             {name}
           </button>
         ))}
-        <div className="p-3"> <button onClick={onChangeView}>Change View</button> </div>
+        </div>
+        <div className="p-3"> 
+          <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px]
+          font-bold text-[#d89490] hover:text-white aria-selected:text-white" onClick={onChangeView}>
+            <LoginIcon className="size-15" fill="currentColor"/>
+          </button> 
+        </div>
       </nav>
       
       
