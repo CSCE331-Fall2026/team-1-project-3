@@ -22,9 +22,23 @@ public final class CashierRepository {
         REJECTED
     }
 
+    /**
+     * SQL condition: the item's inclusive MM-DD window (active_from..active_to) contains {@code date}. A window with
+     * active_from after active_to wraps past New Year (e.g. 11-15..01-15); the schema defaults are year-round.
+     * Same rule as the seasonal check in src/sql-scripts/sql/validation.sql.
+     */
+    static String availableOn(String date) {
+        String day = "TO_CHAR(" + date + ", 'MM-DD')";
+        return "(CASE WHEN active_from <= active_to THEN " + day + " BETWEEN active_from AND active_to "
+                + "ELSE " + day + " >= active_from OR " + day + " <= active_to END)";
+    }
+
+    // CURRENT_DATE is fixed per transaction, in the session time zone that also stamps receipt_timestamp.
+    static final String AVAILABLE_TODAY = availableOn("CURRENT_DATE");
+
     public List<MenuRecord> loadMenu() throws Exception {
         final String SQL = "SELECT name, price, item_id, category_id, nutrition FROM item "
-                                + "WHERE category_id BETWEEN 1 AND 3 AND active = TRUE "
+                                + "WHERE category_id BETWEEN 1 AND 3 AND active = TRUE AND " + AVAILABLE_TODAY + " "
                                 + "ORDER BY category_id, item_id";
 
         List<MenuRecord> menu = new ArrayList<>();
@@ -115,7 +129,7 @@ public final class CashierRepository {
                         PreparedStatement itemValidation = connection.prepareStatement(
                                 "SELECT i.active, i.price, i.category_id, COUNT(il.inventory_id) AS ingredient_count "
                                         + "FROM item i LEFT JOIN ingredient_list il ON il.item_id = i.item_id "
-                                        + "WHERE i.item_id = ? GROUP BY i.active, i.price, i.category_id");
+                                        + "WHERE i.item_id = ? AND " + AVAILABLE_TODAY + " GROUP BY i.active, i.price, i.category_id");
                         PreparedStatement ingredients = connection.prepareStatement(
                                 "SELECT inventory_id FROM ingredient_list WHERE item_id = ? ORDER BY inventory_id FOR SHARE");
                         PreparedStatement update = connection.prepareStatement(
@@ -123,7 +137,7 @@ public final class CashierRepository {
                         PreparedStatement receiptItem = connection.prepareStatement(
                                 "INSERT INTO receipt_item (receipt_id, item_id, quantity, price_at_sale) "
                                         + "SELECT ?, item_id, ?, ? FROM item "
-                                        + "WHERE item_id = ? AND active = TRUE AND price = ?")) {
+                                        + "WHERE item_id = ? AND active = TRUE AND price = ? AND " + AVAILABLE_TODAY)) {
                     List<CheckoutPricing.Line> pricedLines = new ArrayList<>();
                     for (Map.Entry<Integer, Integer> entry : checkoutCart.entrySet()) {
                         int itemId = entry.getKey();

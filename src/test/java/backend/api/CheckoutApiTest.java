@@ -1,7 +1,9 @@
 package backend.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.mockStatic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -81,6 +83,12 @@ class CheckoutApiTest {
                 ResultSet r = s.executeQuery(sql)) {
             r.next();
             return r.getLong(1);
+        }
+    }
+
+    private void sql(String statement) throws Exception {
+        try (Connection c = pg.getPostgresDatabase().getConnection(); Statement s = c.createStatement()) {
+            s.execute(statement);
         }
     }
 
@@ -188,5 +196,57 @@ class CheckoutApiTest {
         assertThat(receipts()).isZero();
         assertThat(count("SELECT COUNT(*) FROM receipt_item")).isZero();
         assertThat(count("SELECT stock FROM inventory WHERE inventory_id = 4")).isEqualTo(100);
+    }
+
+    /*
+     * ---- seasonal availability (#59) ----
+     * Windows are set from the database's CURRENT_DATE (D) and stay correct if midnight passes before the request
+     * (D or D + 1). Exact boundaries are checked on fixed dates in SeasonalAvailabilityTest.
+     */
+
+    // D + 2 .. D - 2 excludes D - 1 .. D + 1, wrapping past New Year or not.
+    private static final String OUT_OF_SEASON = "active_from = TO_CHAR(CURRENT_DATE + 2, 'MM-DD'), "
+            + "active_to = TO_CHAR(CURRENT_DATE - 2, 'MM-DD')";
+    // D - 1 .. D + 1; wraps past New Year on 12-31 and 01-01.
+    private static final String IN_SEASON = "active_from = TO_CHAR(CURRENT_DATE - 1, 'MM-DD'), "
+            + "active_to = TO_CHAR(CURRENT_DATE + 1, 'MM-DD')";
+
+    @Test
+    void menuHidesOutOfSeasonItemsAndKeepsYearRoundOnes() throws Exception {
+        sql("UPDATE item SET " + OUT_OF_SEASON + " WHERE item_id = 12");
+        sql("UPDATE item SET " + IN_SEASON + " WHERE item_id = 11");
+        mvc.perform(get("/api/menu")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].itemId").value(contains(10, 11, 20, 30)));
+    }
+
+    @Test
+    void menuStillHidesInactiveItemsInSeason() throws Exception {
+        sql("UPDATE item SET active = FALSE, " + IN_SEASON + " WHERE item_id = 11");
+        mvc.perform(get("/api/menu"))
+                .andExpect(jsonPath("$[*].itemId").value(contains(10, 12, 20, 30)));
+    }
+
+    @Test
+    void checkoutRejectsOutOfSeasonItemSentDirectly() throws Exception {
+        sql("UPDATE item SET " + OUT_OF_SEASON + " WHERE item_id = 30");
+        // Status code is left to #58; the order must fail and write nothing.
+        checkout("[" + line(30, 1, 210, 210) + "]").andExpect(jsonPath("$.outcome").value("FAILURE"));
+        // One out-of-season line fails the whole order, including the in-season item.
+        checkout("[" + line(20, 1, 440, 440) + "," + line(30, 1, 210, 210) + "]")
+                .andExpect(jsonPath("$.outcome").value("FAILURE"));
+        assertThat(receipts()).isZero();
+        assertThat(count("SELECT COUNT(*) FROM receipt_item")).isZero();
+        assertThat(count("SELECT SUM(stock) FROM inventory")).isEqualTo(500);
+    }
+
+    @Test
+    void checkoutAcceptsInSeasonAndWrappingWindows() throws Exception {
+        sql("UPDATE item SET " + IN_SEASON + " WHERE item_id = 30");
+        // Always takes the wrap branch, on any date.
+        sql("UPDATE item SET active_from = '12-31', active_to = '12-30' WHERE item_id = 20");
+        checkout("[" + line(20, 1, 440, 440) + "," + line(30, 1, 210, 210) + "]")
+                .andExpect(jsonPath("$.outcome").value("SUCCESS"));
+        assertThat(receipts()).isEqualTo(1);
+        assertThat(count("SELECT SUM(stock) FROM inventory")).isEqualTo(498);
     }
 }
