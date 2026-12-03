@@ -85,7 +85,7 @@ class ReceiptStatusSchemaTest {
     private static void seed(Statement s) throws SQLException {
         s.execute("INSERT INTO location VALUES (1, 'Test', 'College Station', 'TX')");
         s.execute("INSERT INTO category VALUES (1, 'Main', NULL)");
-        s.execute("INSERT INTO app_user VALUES (1, 'cashier', 'x', 'Cashier')");
+        s.execute("INSERT INTO app_user VALUES (1, 'cashier', 'cashier', 'x', 'Cashier')");
         s.execute("INSERT INTO item (item_id, category_id, price, name) VALUES (10, 1, 5.00, 'Orange Chicken')");
         s.execute("INSERT INTO inventory (inventory_id, name, stock) VALUES (100, 'chicken', 10)");
         s.execute("INSERT INTO ingredient_list VALUES (10, 100)");

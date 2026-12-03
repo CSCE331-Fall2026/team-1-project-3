@@ -56,7 +56,7 @@ class KitchenOrdersTest {
                     + " app_user, category, location RESTART IDENTITY CASCADE");
             s.execute("INSERT INTO location VALUES (1, 'Test', 'College Station', 'TX')");
             s.execute("INSERT INTO category VALUES (1, 'Main', NULL)");
-            s.execute("INSERT INTO app_user VALUES (1, 'cashier', 'x', 'Cashier')");
+            s.execute("INSERT INTO app_user VALUES (1, 'cashier', 'cashier', 'x', 'Cashier')");
             s.execute("INSERT INTO item (item_id, category_id, price, name) VALUES (10, 1, 5.00, 'Orange Chicken'),"
                     + " (20, 1, 4.00, 'Chow Mein')");
             s.execute("INSERT INTO inventory (inventory_id, name, stock) VALUES (100, 'chicken', 10), (200, 'noodles', 10)");
