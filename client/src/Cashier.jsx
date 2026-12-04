@@ -4,6 +4,8 @@ import {
   singleLine, mealLine, lineTotal, describeLine, flattenCart,
 } from "./lib.js";
 import { Notice } from "./ui.jsx";
+import LoginIcon from './resources/login_icon.svg?react';
+import pandaImg from './resources/PandaExpress.png';
 
 const LOCATION_ID = 1;
 
@@ -133,8 +135,18 @@ export default function Cashier({ onChangeView }) {
   );
 
   return (
-    <div className="flex flex-col items-center gap-2 h-screen p-2 [&_button]:text-[20px] [&_button]:min-h-[30px]">
-      <button onClick={onChangeView}>Change View</button>
+    <div className="flex flex-col items-center gap-2 h-screen [&_button]:text-[20px] [&_button]:min-h-[30px]">
+      <nav className="flex w-full bg-brand" role="tablist">
+              <div className="p-3">
+                <img className="size-14"src={pandaImg}/>
+              </div>
+              <div className="ml-auto p-3">
+                <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px] 
+                font-bold text-[#d89490] hover:text-white aria-selected:text-white" onClick={onChangeView}>
+                  <LoginIcon className="size-10" fill="currentColor"/>
+                </button> 
+              </div>
+            </nav>
 
       <div className="grid grid-cols-[repeat(4,1fr)_300px] w-full flex-1 min-h-0">
         <section className={COL}>
