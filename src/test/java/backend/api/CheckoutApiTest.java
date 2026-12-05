@@ -53,7 +53,7 @@ class CheckoutApiTest {
         try (Connection c = pg.getPostgresDatabase().getConnection(); Statement s = c.createStatement()) {
             s.execute(Files.readString(Path.of("src/sql-scripts/sql/DesignSql.sql")));
             s.execute("INSERT INTO location VALUES (1, 'Test', 'College Station', 'TX')");
-            s.execute("INSERT INTO app_user VALUES (3, 'Cashier', 'x', 'Cashier')");
+            s.execute("INSERT INTO app_user VALUES (3, 'cashier', 'Cashier', 'x', 'Cashier')");
             s.execute("INSERT INTO category (category_id, name) VALUES (1, 'Main'), (2, 'Side'), (3, 'Drink')");
             s.execute("INSERT INTO inventory (inventory_id, name, stock) VALUES "
                     + "(1, 'Chicken', 100), (2, 'Beef', 100), (3, 'Shrimp', 100), (4, 'Rice', 100), (5, 'Cup', 100)");
