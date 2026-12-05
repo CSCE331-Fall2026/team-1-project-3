@@ -7,6 +7,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -149,17 +150,18 @@ public final class ManagerRepository {
         return new ManagerData(sales, stock, productsUsed, receipts, menu, x);
     }
 
-    public List<GraphPoint> loadSalesGraph(String start, String end) throws Exception {
+    /** Receipts in [start, endExclusive); callers validate the range first. */
+    public List<GraphPoint> loadSalesGraph(LocalDateTime start, LocalDateTime endExclusive) throws Exception {
         List<GraphPoint> points = new ArrayList<>();
         try (Connection connection = DatabaseConnection.open();
                 PreparedStatement statement = connection.prepareStatement(
                         "SELECT i.item_id, i.name AS itemNames, SUM(ri.quantity) AS numSold "
                                 + "FROM receipt_item ri JOIN item i ON i.item_id = ri.item_id "
                                 + "JOIN receipt r ON r.receipt_id = ri.receipt_id "
-                                + "WHERE r.receipt_timestamp >= CAST(? AS timestamp) AND r.receipt_timestamp <= CAST(? AS timestamp) "
+                                + "WHERE r.receipt_timestamp >= ? AND r.receipt_timestamp < ? "
                                 + "GROUP BY i.name, i.item_id ORDER BY numSold DESC")) {
-            statement.setString(1, start);
-            statement.setString(2, end);
+            statement.setObject(1, start);
+            statement.setObject(2, endExclusive);
             try (ResultSet results = statement.executeQuery()) {
                 while (results.next())
                     points.add(new GraphPoint(results.getInt("numSold"),
@@ -192,7 +194,8 @@ public final class ManagerRepository {
         }
     }
 
-    public List<GraphPoint> loadStockGraph(String start, String end) throws Exception {
+    /** Receipts in [start, endExclusive); callers validate the range first. */
+    public List<GraphPoint> loadStockGraph(LocalDateTime start, LocalDateTime endExclusive) throws Exception {
         List<GraphPoint> points = new ArrayList<>();
         try (Connection connection = DatabaseConnection.open();
                 PreparedStatement statement = connection.prepareStatement(
@@ -200,10 +203,10 @@ public final class ManagerRepository {
                                 + "FROM receipt_item ri JOIN item it ON ri.item_id = it.item_id "
                                 + "JOIN ingredient_list il ON it.item_id = il.item_id "
                                 + "JOIN inventory i ON il.inventory_id = i.inventory_id JOIN receipt r ON ri.receipt_id = r.receipt_id "
-                                + "WHERE r.receipt_timestamp >= CAST(? AS timestamp) AND r.receipt_timestamp <= CAST(? AS timestamp) "
+                                + "WHERE r.receipt_timestamp >= ? AND r.receipt_timestamp < ? "
                                 + "GROUP BY i.inventory_id, i.name ORDER BY stockUsed DESC")) {
-            statement.setString(1, start);
-            statement.setString(2, end);
+            statement.setObject(1, start);
+            statement.setObject(2, endExclusive);
             try (ResultSet results = statement.executeQuery()) {
                 while (results.next())
                     points.add(new GraphPoint(results.getInt("stockUsed"),

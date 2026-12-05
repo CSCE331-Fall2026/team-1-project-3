@@ -25,14 +25,21 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import backend.models.InventoryRecord;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Replaces the database work done by ManagerController and the two list cells. */
 @RestController
 @RequestMapping("/api/manager")
 public class ManagerApi {
     private static final int MAX_STOCK = 99_999_999;
+    private static final Pattern REPORT_DATE = Pattern.compile("(\\d{4}-\\d{2}-\\d{2})(?: (\\d{2}:\\d{2}:\\d{2}))?");
     private final ManagerRepository repository = new ManagerRepository();
 
     /* ---- Menu items ---- */
@@ -117,10 +124,7 @@ public class ManagerApi {
     @GetMapping("/sales")
     public ResponseEntity<?> sales(@RequestParam(required = false) String start,
             @RequestParam(required = false) String end) throws Exception {
-        boolean hasStart = start != null && !start.isBlank();
-        boolean hasEnd = end != null && !end.isBlank();
-        if (hasStart != hasEnd) return invalid("Provide both start and end");
-        if (hasStart) return ResponseEntity.ok(points(repository.loadSalesGraph(start.trim(), end.trim())));
+        if (!omitted(start) || !omitted(end)) return dateRangeReport(start, end, repository::loadSalesGraph);
         List<Point> whole = repository.loadDashboard().getSales().stream()
                 .map(s -> new Point("#" + s.getID() + "-" + s.getName(), s.getQuantity()))
                 .toList();
@@ -130,10 +134,7 @@ public class ManagerApi {
     @GetMapping("/stock-usage")
     public ResponseEntity<?> stockUsage(@RequestParam(required = false) String start,
             @RequestParam(required = false) String end) throws Exception {
-        boolean hasStart = start != null && !start.isBlank();
-        boolean hasEnd = end != null && !end.isBlank();
-        if (hasStart != hasEnd) return invalid("Provide both start and end");
-        if (hasStart) return ResponseEntity.ok(points(repository.loadStockGraph(start.trim(), end.trim())));
+        if (!omitted(start) || !omitted(end)) return dateRangeReport(start, end, repository::loadStockGraph);
         List<Point> whole = repository.loadDashboard().getStockGraphRecord().stream()
                 .map(s -> new Point("#" + s.getID() + "-" + s.getName(), s.getQuantity()))
                 .toList();
@@ -153,6 +154,46 @@ public class ManagerApi {
     }
 
     /* ---- helpers ---- */
+
+    /** A chart query over [start, endExclusive). */
+    private interface DateRangeQuery {
+        List<GraphPoint> load(LocalDateTime start, LocalDateTime endExclusive) throws Exception;
+    }
+
+    /** Validates the range before any database work, then runs the query. */
+    private static ResponseEntity<?> dateRangeReport(String start, String end, DateRangeQuery query)
+            throws Exception {
+        if (omitted(start) || omitted(end)) return invalid("Provide both start and end");
+        LocalDateTime from = reportTime(start.trim(), false);
+        LocalDateTime until = reportTime(end.trim(), true);
+        if (from == null || until == null) return invalid("Invalid date");
+        if (!from.isBefore(until)) return invalid("Start must not be after end");
+        return ResponseEntity.ok(points(query.load(from, until)));
+    }
+
+    /**
+     * Parses yyyy-MM-dd or yyyy-MM-dd HH:mm:ss (the client sends 00:00:00 and 23:59:59). An end covers the whole
+     * day or second it names, so 23:59:59 still includes receipts stored at 23:59:59.5.
+     *
+     * @param end true to return the exclusive bound just past the named day or second
+     * @return the bound, or null if the text is not a real date and time in that format
+     */
+    private static LocalDateTime reportTime(String text, boolean end) {
+        Matcher m = REPORT_DATE.matcher(text);
+        if (!m.matches()) return null;
+        try {
+            LocalDate day = LocalDate.parse(m.group(1)); // ISO parsing is strict: rejects 2023-02-29, 2024-04-31
+            if (m.group(2) == null) return end ? day.plusDays(1).atStartOfDay() : day.atStartOfDay();
+            LocalDateTime time = day.atTime(LocalTime.parse(m.group(2)));
+            return end ? time.plusSeconds(1) : time;
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static boolean omitted(String s) {
+        return s == null || s.isBlank();
+    }
 
     private static List<Point> points(List<GraphPoint> graph) {
         return graph.stream().map(p -> new Point(p.label, p.value)).toList();
