@@ -1,7 +1,7 @@
 import { useRef, useEffect, useMemo, useState } from "react";
 import {
   api, CATEGORY, MEAL_SIZES, money,
-  singleLine, mealLine, lineTotal, describeLine, flattenCart,
+  singleLine, mealLine, lineTotal, describeLine, flattenCart
 } from "./lib.js";
 import { Notice } from "./ui.jsx";
 import BowlImg from './resources/Bowl.avif';
@@ -23,6 +23,7 @@ const COL = "flex flex-col gap-[5px] border border-gray-300 p-[15px] overflow-au
 const BUTTON_TWO = "bg-brand px-4 py-2 text-white hover:bg-brand2 border-none";
 const MENU_TILE = "border-1 shadow-lg border-gray-200 flex flex-col items-center gap-2 rounded-[10px] hover:border-brand hover:shadow-none";
 const SELECTED = "border-2 border-brand flex flex-col items-center rounded-[10px]";
+const RECOMMENDED = "border-2 border-yellow-500 flex flex-col items-center rounded-[10px] hover:border-yellow-300";
 const DISABLED = "text-gray-500 border-gray-500 bg-gray-200 flex flex-col items-center rounded-[10px]"
 const INFO = "absolute top-1 left-1 rounded-full border-gray-500 text-gray-500 !text-[10px] !min-h-0 !px-1.5 !py-0.75 hover:border-gray-900 hover:text-gray-900 hover:font-bold";
 const CLOSE = "absolute top-1 right-1 border-none text-gray-500" 
@@ -59,6 +60,12 @@ export default function Customer({ onChangeView }) {
   const locked = checkoutState !== "idle";
   const total = useMemo(() => cartLines.reduce((sum, l) => sum + lineTotal(l), 0), [cartLines]);
   const itemDetailsImgSrc = itemDetails?.name ? images[`/src/resources/${itemDetails.name.replace(/\s+/g, "")}.avif`] : null;
+  const [topSellerIds, setTopSellerIds] = useState(new Set());
+  useEffect(() => {
+    api("/top-sellers")
+    .then((rows) => setTopSellerIds(new Set(rows.map((r) => r.id))))
+    .catch(console.error);
+  }, []);
 
 
   // runQuery/loadBoxes/loadBoxesFail. Aborting on unmount replaces `controllerActive`.
@@ -202,12 +209,14 @@ export default function Customer({ onChangeView }) {
       <div className={GRID}>
         {menu.filter((r) => r.categoryId === category).map((r) => {
         const imageSrc = images[`/src/resources/${r.name.replace(/\s+/g, "")}.avif`];
+        const isRecommended = topSellerIds.has(r.itemId);
         return(
-        <div key={r.itemId} className={`${MENU_TILE} relative`} onClick={() => setItemDetails(r)}>
+        <div key={r.itemId} className={isRecommended ? `${RECOMMENDED} relative group` : `${MENU_TILE} relative group`} onClick={() => setItemDetails(r)}>
           <button className={INFO}
           onClick={(e) => { e.stopPropagation(); setNutritionDetails(r);}}>i</button>
           <img src={imageSrc} className="h-50 w-50 object-contain"/>
           <span>{r.name}</span>
+          {isRecommended && (<div className="text-yellow-500 group-hover:text-yellow-300">Recommended</div>)}
         </div>);})}
       </div>
     </section>
@@ -257,6 +266,7 @@ export default function Customer({ onChangeView }) {
     scrollToSection(i);
   }
 
+  
   return (
     <div className="flex h-dvh overflow-hidden [&_button]:text-[20px] [&_button]:min-h-[30px]">
  
