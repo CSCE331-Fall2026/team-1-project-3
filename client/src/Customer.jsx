@@ -208,7 +208,7 @@ export default function Customer({ onChangeView }) {
         <div key={r.itemId} className={`${MENU_TILE} relative`} onClick={() => setItemDetails(r)}>
           <button className={INFO}
           onClick={(e) => { e.stopPropagation(); setNutritionDetails(r);}}>i</button>
-          <img src={imageSrc} className="h-50 w-50 object-contain"/>
+          <img src={imageSrc} alt="" className="h-50 w-50 object-contain"/>
           <span>{r.name}</span>
         </div>);})}
       </div>
@@ -234,7 +234,7 @@ export default function Customer({ onChangeView }) {
           onClick={() => pressMenuItem(r)}>
             <button className={INFO}
             onClick={(e) => { e.stopPropagation(); setNutritionDetails(r); }}>i</button>
-            <img src={imageSrc} className="h-50 w-50 object-contain"/>
+            <img src={imageSrc} alt="" className="h-50 w-50 object-contain"/>
             <span>{r.name}</span>
           </div>)})}
       </div>
@@ -264,7 +264,7 @@ export default function Customer({ onChangeView }) {
  
       <nav className="min-h-screen items-center justify-between py-3 flex flex-col bg-brand" role="tablist">
         <div className="p-3">
-          <img className="size-20"src={pandaImg}/>
+          <img src={pandaImg} alt="Panda Express Logo" className="size-20" />
         </div>
         <div className="flex flex-1 flex-col items-center gap-2">
         {tabs.map(([name], i) => (
@@ -281,7 +281,7 @@ export default function Customer({ onChangeView }) {
         <div className="p-3"> 
           <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px]
           font-bold text-[#d89490] hover:text-white aria-selected:text-white" onClick={onChangeView}>
-            <LoginIcon className="size-15" fill="currentColor"/>
+            <LoginIcon alt="login" className="size-15" fill="currentColor"/>
           </button> 
         </div>
       </nav>
@@ -320,7 +320,7 @@ export default function Customer({ onChangeView }) {
           <div className={`${GRID} !grid-cols-3`}>
           {Object.entries(MEAL_SIZES).map(([size, { label }]) => (
             <button key={size} className={MENU_TILE} onClick={() => selectSize(size)}>
-              <img src={label === "Bowl" ? BowlImg : label === "Plate" ? PlateImg : BiggerPlateImg} className="h-50 w-50 object-contain"/>
+              <img src={label === "Bowl" ? BowlImg : label === "Plate" ? PlateImg : BiggerPlateImg} alt="" className="h-50 w-50 object-contain"/>
               <span>{label}</span>
             </button>
           ))}
@@ -362,7 +362,7 @@ export default function Customer({ onChangeView }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setItemDetails(null)}>
           <div className="rounded-[10px] text-[20px] bg-white p-6 flex flex-col gap-3 relative items-center justify-center"> 
             <div className="border-b border-gray-300 py-3">{itemDetails.name}</div>
-            <img src={itemDetailsImgSrc} className="h-50 w-50 object-contain"/>
+            <img src={itemDetailsImgSrc} alt="" className="h-50 w-50 object-contain"/>
             <button className={BUTTON_TWO} onClick={() => {
               pressMenuItem(itemDetails); 
               setItemDetails(null);
