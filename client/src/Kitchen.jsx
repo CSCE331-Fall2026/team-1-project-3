@@ -96,7 +96,23 @@ function StockTab() {
 
   return (
     <>
+
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Ingredient Stock</h1>
+      </div>
+
       <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload} />
+
+      <fieldset style={{ border: "1px solid #000", padding: "8px", marginBottom: "16px" }}>
+        <legend>Stock Levels</legend>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FFFFFF", display: "inline-block", marginRight: 8 }}></div>
+        <label>Well Stocked</label>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FFCC00", display: "inline-block", marginLeft: 16, marginRight: 8 }}></div>
+        <label>Near Minimum Stock</label>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FF3333", display: "inline-block", marginLeft: 16, marginRight: 8 }}></div>
+        <label>Below Minimum Stock</label>
+      </fieldset>
+
       {items === null ? (!error && <p>Loading stock...</p>) : items.length === 0 ? <p>No inventory items.</p> : (
         <ul>
           {items.map((i) => (
@@ -155,19 +171,18 @@ function TicketsTab({ notify }) {
     const pendingOrders = orders?.filter((order) => order.status === "PENDING");
     const bar = <LoadBar loading={loading} error={error} hasData={orders !== null} reload={reload} />;
 
-    //loading messages if no orders or loading
-    if (orders === null) {
-        return <>{bar}{!error && <p>Loading tickets...</p>}</>;
-    }
-
-    if (pendingOrders.length === 0) {
-        return <>{bar}<p>No pending orders.</p></>;
-    }
-
     return (
-        <>
+        <div>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Pending Tickets</h1>
+        </div>
+        
         {bar}
-        <div className="w-full overflow-x-auto pb-4">
+
+        {orders === null ? ( !error && <p>Loading tickets...</p> ) : pendingOrders.length === 0 ? (
+          <p>No pending orders.</p>) : (
+
+            <div className="w-full overflow-x-auto pb-4">
         <div className="flex items-stretch gap-4 w-max min-w-full">
             {pendingOrders.map((order) => {
             const busy = busyIds.includes(order.orderId);
@@ -207,7 +222,10 @@ function TicketsTab({ notify }) {
 
         </div>
         </div>
-        </>
+
+        )}
+        
+        </div>
     );
 }
 
