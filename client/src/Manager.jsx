@@ -1,6 +1,4 @@
 //TODO : go back to full time period button
-//TODO : sort the menu items
-//TODO : add nutrition information to menu items display
 import { useCallback, useEffect, useState, useRef } from "react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -413,8 +411,17 @@ function MenuTab({ notify, ask }) {
         <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Entrees</h2>
         <ul>
           {items?.map((i) => (i.categoryId === 1 ? (
-            <li key={i.itemId} className={ROW}>
-              <span className={INFO}>{`#${i.itemId} ${i.name}:\n- Price: ${money(i.priceCents)}`}</span>
+            <li key={i.itemId} className={ROW} style={{ backgroundColor: i.itemId % 2 !== 0 ? "#dbdbdb" : "transparent"}}>
+              <span className={INFO}>
+                {`#${i.itemId} ${i.name}:\n`}
+                {"- Price: "}{money(i.priceCents)}{"\n"}
+                {"- Nutrition Info:\n"}
+                {i.nutrition.split("\n").map((line, index) => (
+                  <span key={index} style={{ marginLeft: "16px" }}>
+                    {"- "}{line}{"\n"}
+                  </span>
+                ))}
+              </span>
               <button disabled={busyId === i.itemId} onClick={() => editItem(i)}>Edit Item</button>
               <button disabled={busyId === i.itemId} onClick={() => removeItem(i)}>Remove Item</button>
             </li>
@@ -428,8 +435,17 @@ function MenuTab({ notify, ask }) {
         <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Sides</h2>
         <ul>
           {items?.map((i) => (i.categoryId === 2 ? (
-            <li key={i.itemId} className={ROW}>
-              <span className={INFO}>{`#${i.itemId} ${i.name}:\n- Price: ${money(i.priceCents)}`}</span>
+            <li key={i.itemId} className={ROW} style={{ backgroundColor: i.itemId % 2 !== 0 ? "#dbdbdb" : "transparent"}}>
+              <span className={INFO}>
+                {`#${i.itemId} ${i.name}:\n`}
+                {"- Price: "}{money(i.priceCents)}{"\n"}
+                {"- Nutrition Info:\n"}
+                {i.nutrition.split("\n").map((line, index) => (
+                  <span key={index} style={{ marginLeft: "16px" }}>
+                    {"- "}{line}{"\n"}
+                  </span>
+                ))}
+              </span>
               <button disabled={busyId === i.itemId} onClick={() => editItem(i)}>Edit Item</button>
               <button disabled={busyId === i.itemId} onClick={() => removeItem(i)}>Remove Item</button>
             </li>
@@ -443,8 +459,17 @@ function MenuTab({ notify, ask }) {
         <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Drinks</h2>
         <ul>
           {items?.map((i) => (i.categoryId === 3 ? (
-            <li key={i.itemId} className={ROW}>
-              <span className={INFO}>{`#${i.itemId} ${i.name}:\n- Price: ${money(i.priceCents)}`}</span>
+            <li key={i.itemId} className={ROW} style={{ backgroundColor: i.itemId % 2 !== 0 ? "#dbdbdb" : "transparent"}}>
+              <span className={INFO}>
+                {`#${i.itemId} ${i.name}:\n`}
+                {"- Price: "}{money(i.priceCents)}{"\n"}
+                {"- Nutrition Info:\n"}
+                {i.nutrition.split("\n").map((line, index) => (
+                  <span key={index} style={{ marginLeft: "16px" }}>
+                    {"- "}{line}{"\n"}
+                  </span>
+                ))}
+              </span>
               <button disabled={busyId === i.itemId} onClick={() => editItem(i)}>Edit Item</button>
               <button disabled={busyId === i.itemId} onClick={() => removeItem(i)}>Remove Item</button>
             </li>
