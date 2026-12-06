@@ -81,7 +81,7 @@ export function mealLine(size, mains, side) {
   const components = [...mains, side];
   const list = components.reduce((sum, c) => sum + c.priceCents, 0);
   const { label, discount } = MEAL_SIZES[size];
-  const unit = Math.floor((list * (100000 - discount) + 50000) / 100000); // HALF_UP at 2 decimals
+  const unit = Math.max(side.priceCents, Math.floor((list * (100000 - discount) + 50000) / 100000));
   return makeLine(null, label, unit, components);
 }
 
@@ -94,17 +94,25 @@ export const describeLine = (l) =>
   ` ${money(lineTotal(l))}`;
 
 // Port of flattenCart(): per-item quantity / list price / total, with the meal discount
-// spread across the proteins (everything but the trailing side) so cents always add up.
+// spread accross the proteins by price so that a cheap main cannot go below 0$
 export function flattenCart(lines) {
   const items = new Map();
   for (const line of lines) {
     const proteins = line.components.length - 1;
     const cents = lineDiscount(line);
+    let mainsTotal = 0;
+    for (let i = 0; i < proteins; i++) {
+      mainsTotal += line.components[i].priceCents;
+    }
+    let pricesSoFar = 0;
+    let takenSoFar = 0;
     line.components.forEach((c, i) => {
       let unit = c.priceCents;
-      if (i < proteins) {
-        const base = Math.floor(cents / proteins);
-        unit -= i === proteins - 1 ? cents - base * (proteins - 1) : base;
+      if (i < proteins && mainsTotal > 0) {
+        pricesSoFar += c.priceCents;
+        let taken = Math.floor((cents * pricesSoFar) / mainsTotal);
+        unit = unit - (taken - takenSoFar);
+        takenSoFar = taken;
       }
       const e = items.get(c.itemId) ?? {
         itemId: c.itemId,
