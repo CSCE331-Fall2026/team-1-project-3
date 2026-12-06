@@ -39,6 +39,15 @@
   `ingredient_list`, so editing a recipe changes what past sales appear to have used.
   No per-sale recipe snapshot exists and old sales cannot be reconstructed.
 
+### Recommendation and order history APIs
+- New `GET /api/manager/stock-recommendations?days=14` (Manager token, `days` 1 to 365):
+  per ingredient `STOCK_MORE`, `MAINTAIN`, `STOCK_LESS` or `INSUFFICIENT_DATA`, with the
+  usage numbers and reason behind it. Read-only. See `RECOMMENDATIONS-API.md`.
+- New public `GET /api/top-sellers`: best seller per category over the last 30 days among
+  items on today's menu; ties go to the lowest item ID; `[]` without sales.
+- New `GET /api/cashier/orders?limit=20&locationId=` (Cashier or Manager token): recent
+  receipts, newest first, with lines and cents totals. `limit` 1 to 100.
+
 
 ## 2026-11-04: Database
 - Reset the `receipt` and `receipt_item` ID sequences to the current max IDs
