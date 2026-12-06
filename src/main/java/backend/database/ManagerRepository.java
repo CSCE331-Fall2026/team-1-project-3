@@ -1,6 +1,5 @@
 package backend.database; 
 
-import backend.models.*;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -10,6 +9,16 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+
+import backend.models.InventoryRecord;
+import backend.models.ManagerData;
+import backend.models.MenuRecord;
+import backend.models.ReceiptRecord;
+import backend.models.SalesRecord;
+import backend.models.StockGraphRecord;
+import backend.models.StockRecord;
+import backend.models.StockUpdateResult;
+import backend.models.XRecord;
 
 /** Handles manager dashboard reads and updates in PostgreSQL. */
 public final class ManagerRepository {
@@ -41,6 +50,45 @@ public final class ManagerRepository {
                         resultSet.getString("next_shipment"), resultSet.getString("shelf_life")));
         }
         return stock;
+    }
+
+    public boolean addInventoryItem(int inventoryId, String name, String nutrition, int stock, int minStock, float unitSize, String nextShipment, String shelfLife) throws Exception {
+
+        try (Connection connection = DatabaseConnection.open()) {
+            connection.setAutoCommit(false);
+            try {
+                //Insertion of new menu item
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT INTO inventory (inventory_id, name, nutrition, stock, min_stock, unit_size, next_shipment, shelf_life) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+                        stmt.setInt(1, inventoryId);
+                        stmt.setString(2, name);
+                        stmt.setString(3, nutrition);
+                        stmt.setInt(4, stock);
+                        stmt.setInt(5, minStock);
+                        stmt.setFloat(6, unitSize);
+                        stmt.setTimestamp(7,
+                            nextShipment == null ? null :
+                            java.sql.Timestamp.valueOf(nextShipment)
+                        );
+                        stmt.setTimestamp(8,
+                            shelfLife == null ? null :
+                            java.sql.Timestamp.valueOf(shelfLife)
+                        );
+                    if (stmt.executeUpdate() != 1) {
+                        connection.rollback();
+                        return false;
+                    }
+                }
+
+                connection.commit();
+                return true;
+            } catch (Exception e) {
+                connection.rollback();
+                e.printStackTrace();
+                throw e;
+            }
+        }
     }
 
     private static List<Integer> loadIngredientIDs(Connection connection, int itemId) throws SQLException {

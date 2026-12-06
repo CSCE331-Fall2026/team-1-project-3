@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
@@ -11,28 +11,108 @@ const TOOLBAR_TITLE = "text-[20px] font-bold";
 const ROW = "flex gap-2.5 items-center px-2.5 py-[5px] border-b border-[#ddd]";
 const INFO = "flex-1 whitespace-pre-line font-bold text-black";
 
-const LOAD_FAILED = ["Manager Load Failed", "The manager data could not be loaded.",
-  "Please check the database connection and try again."];
+const LOAD_FAILED = ["Manager Load Failed", "The manager data could not be loaded.", "Please check the database connection and try again."];
+const POLL_MS = 10_000;
+const TIMEOUT_MS = 15_000;
+
+export function createLoader(load, onResult, timeoutMs = TIMEOUT_MS) {
+  let controller = null;
+  let queued = false;
+  let stopped = false;
+  const reload = () => {
+    if (stopped) return;
+    if (controller) { queued = true; return; }
+    const current = (controller = new AbortController());
+    const timer = setTimeout(() => current.abort(new DOMException("The request timed out.", "TimeoutError")), timeoutMs);
+    load(current.signal)
+      .then(
+        // api() turns an abort mid-body into a null success, so an aborted request never counts as data.
+        (data) => !stopped && (current.signal.aborted ? onResult(current.signal.reason) : onResult(null, data)),
+        (err) => {
+          if (!stopped && err.name !== "AbortError") onResult(err);
+        })
+      .finally(() => {
+        clearTimeout(timer);
+        controller = null;
+        if (queued) { queued = false; reload(); }
+      });
+  };
+  return { reload, stop() { stopped = true; controller?.abort(); } };
+}
 
 // Fetch-on-mount hook (replaces runQuery + the controllerActive guard).
 function useApi(path, notify) {
-  const [data, setData] = useState(null);
+  const [state, setState] = useState({ data: null, error: null, loading: true,});
+  const loader = useRef(null);
+
   const reload = useCallback(() => {
-    const controller = new AbortController();
-    api(path, { signal: controller.signal })
-      .then(setData)
-      .catch((err) => err.name !== "AbortError" && notify(...LOAD_FAILED));
-    return () => controller.abort();
-  }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => reload(), [reload]);
-  return { data, setData, reload };
+    setState((s) => ({ ...s, loading: true, error: null }));
+    loader.current?.reload();
+  }, []);
+
+  const setData = useCallback((updater) => {
+    setState((s) => ({
+      ...s,
+      data: typeof updater === "function"
+        ? updater(s.data)
+        : updater,
+    }));
+  }, []);
+
+  useEffect(() => {
+    const l = createLoader(
+      (signal) => api(path, { signal }),
+      (error, data) => {
+        if (error) {
+          setState((s) => ({
+            ...s,
+            error,
+            loading: false,
+          }));
+
+          if (error.name !== "AbortError") {
+            notify?.(...LOAD_FAILED);
+          }
+        } else {
+          setState({ data, error: null, loading: false, });
+        }
+      }
+    );
+
+    loader.current = l;
+    l.reload();
+
+    return () => {
+      l.stop();
+      loader.current = null;
+    };
+  }, [path, notify]);
+
+  return { ...state, reload, setData };
+}
+
+function LoadBar({ loading, error, hasData, reload }) {
+  if (loading && !hasData) {
+    return <p>Loading...</p>;
+  }
+
+  return (
+    <div className="flex gap-3 items-center mb-3">
+      <button onClick={reload} disabled={loading}>{loading ? "Refreshing..." : error ? "Retry" : "Refresh"}</button>
+      {error && (
+        <span role="alert" className="text-[#b00020] font-bold">
+          {hasData ? "Could not refresh; showing the last loaded data. " : "Could not load data. "}
+        </span>
+      )}
+    </div>
+  );
 }
 
 const dbError = (notify, op, details) => notify("Database Error", `Unable to ${op}`, details);
 
 /* ------------------------------ Menu Items ------------------------------ */
 function MenuTab({ notify, ask }) {
-  const { data: items, setData, reload } = useApi("/manager/menu", notify);
+  const { data: items, loading, error, reload, setData } = useApi("/manager/menu", notify);
   const [busyId, setBusyId] = useState(null);
 
   async function editItem(item) { 
@@ -154,7 +234,9 @@ function MenuTab({ notify, ask }) {
       fields: [
         { name: "itemId", label: "Item ID:" },
         { name: "categoryId", label: <span>Category ID<br />(1 - entree,<br />2 - appetizer,<br />3 - drink):</span> },
-        { name: "nutrition", label: <span>Nutrition Info<br />(eg. calories<br />and allergens):</span>, multiline: true },
+        { name: "nutrition", label: <span>Nutrition Info<br />(eg. calories<br />and allergens):</span>, 
+          defaultValue: "Calories: \nTotal Fat: \nSaturated Fat: \nTrans Fat: \nCholesterol: \nSodium: \nTotal Carbohydrate: \nDietary Fiber: \nTotal Sugars: \nProtein: ", 
+          multiline: true },
         { name: "price", label: "Item Price:" },
         { name: "unitSize", label: <span>Unit Size<br />(eg. grams per serving):</span> },
         { name: "name", label: "Item Name:" },
@@ -313,19 +395,87 @@ function MenuTab({ notify, ask }) {
   }
 
   return (
+    
     <>
-      <div className={TOOLBAR}>
-        <button disabled={busyId === "add"} onClick={addItem}>Add Menu Item</button>
+    <div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Menu Items</h1>
       </div>
-      <ul>
-        {items?.map((i) => (
-          <li key={i.itemId} className={ROW}>
-            <span className={INFO}>{`#${i.itemId} ${i.name}:\n- Price: ${money(i.priceCents)}`}</span>
-            <button disabled={busyId === i.itemId} onClick={() => editItem(i)}>Edit Item</button>
-            <button disabled={busyId === i.itemId} onClick={() => removeItem(i)}>Remove Item</button>
-          </li>
-        ))}
-      </ul>
+
+      <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
+      <button disabled={busyId === "add"} onClick={addItem} style={{ marginBottom: "20px" }}>Add Menu Item</button>
+
+      <div>
+        <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Entrees</h2>
+        <ul>
+          {items?.map((i) => (i.categoryId === 1 ? (
+            <li key={i.itemId} className={ROW} style={{ backgroundColor: i.itemId % 2 !== 0 ? "#dbdbdb" : "transparent"}}>
+              <span className={INFO}>
+                {`#${i.itemId} ${i.name}:\n`}
+                {"- Price: "}{money(i.priceCents)}{"\n"}
+                {"- Nutrition Info:\n"}
+                {i.nutrition.split("\n").map((line, index) => (
+                  <span key={index} style={{ marginLeft: "16px" }}>
+                    {"- "}{line}{"\n"}
+                  </span>
+                ))}
+              </span>
+              <button disabled={busyId === i.itemId} onClick={() => editItem(i)}>Edit Item</button>
+              <button disabled={busyId === i.itemId} onClick={() => removeItem(i)}>Remove Item</button>
+            </li>
+          ) : null))}
+        </ul>
+      </div>
+
+      <hr style={{ margin: "20px 0 20px 0" }}></hr>
+
+      <div>
+        <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Sides</h2>
+        <ul>
+          {items?.map((i) => (i.categoryId === 2 ? (
+            <li key={i.itemId} className={ROW} style={{ backgroundColor: i.itemId % 2 !== 0 ? "#dbdbdb" : "transparent"}}>
+              <span className={INFO}>
+                {`#${i.itemId} ${i.name}:\n`}
+                {"- Price: "}{money(i.priceCents)}{"\n"}
+                {"- Nutrition Info:\n"}
+                {i.nutrition.split("\n").map((line, index) => (
+                  <span key={index} style={{ marginLeft: "16px" }}>
+                    {"- "}{line}{"\n"}
+                  </span>
+                ))}
+              </span>
+              <button disabled={busyId === i.itemId} onClick={() => editItem(i)}>Edit Item</button>
+              <button disabled={busyId === i.itemId} onClick={() => removeItem(i)}>Remove Item</button>
+            </li>
+          ) : null))}
+        </ul>
+      </div>
+
+      <hr style={{ margin: "20px 0 20px 0" }}></hr>
+
+      <div>
+        <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Drinks</h2>
+        <ul>
+          {items?.map((i) => (i.categoryId === 3 ? (
+            <li key={i.itemId} className={ROW} style={{ backgroundColor: i.itemId % 2 !== 0 ? "#dbdbdb" : "transparent"}}>
+              <span className={INFO}>
+                {`#${i.itemId} ${i.name}:\n`}
+                {"- Price: "}{money(i.priceCents)}{"\n"}
+                {"- Nutrition Info:\n"}
+                {i.nutrition.split("\n").map((line, index) => (
+                  <span key={index} style={{ marginLeft: "16px" }}>
+                    {"- "}{line}{"\n"}
+                  </span>
+                ))}
+              </span>
+              <button disabled={busyId === i.itemId} onClick={() => editItem(i)}>Edit Item</button>
+              <button disabled={busyId === i.itemId} onClick={() => removeItem(i)}>Remove Item</button>
+            </li>
+          ) : null))}
+        </ul>
+      </div>
+
+    </div>
     </>
   );
 }
@@ -337,7 +487,7 @@ const stockColor = ({ stock, minStock }) =>
   stock < minStock ? "#FF3333" : stock <= Math.floor(minStock * 1.5) ? "#FFCC00" : "#FFFFFF";
 
 function StockTab({ notify, ask }) {
-  const { data: items, setData } = useApi("/manager/stock", notify);
+  const { data: items, loading, error, reload, setData } = useApi("/manager/stock", notify);
   const [busyId, setBusyId] = useState(null);
 
   async function changeStock(item) {
@@ -368,26 +518,90 @@ function StockTab({ notify, ask }) {
     }
   }
 
+  async function addIngredient() {
+    //Main item details
+    const v = await ask({
+      title: "Add Ingredient",
+      header: "Enter the details for the new ingredient:",
+      submitLabel: "Add Ingredient",
+      fields: [
+        { name: "inventoryId", label: "Inventory ID:" },
+        { name: "name", label: "Ingredient Name:" },
+        { name: "stock", label: "Initial Stock:" },
+        { name: "minStock", label: "Minimum Stock:" },
+        { name: "nextShipment", label: "Next Shipment Date (YYYY-MM-DD):", defaultValue: "2026-12-31 00:03:49"},
+        { name: "shelfLife", label: "Shelf Life (YYYY-MM-DD):", defaultValue: "2026-12-31 00:03:49" },
+      ],
+    });
+
+    if (!v) return;
+
+    //submit new ingredient
+    setBusyId("add");
+    try {
+      const { added } = await api("/manager/stock", {
+        method: "POST",
+        body: {
+          inventoryId: Number(v.inventoryId),
+          name: v.name,
+          stock: Number(v.stock),
+          minStock: Number(v.minStock),
+          nextShipment: v.nextShipment,
+          shelfLife: v.shelfLife
+        },
+      });
+      if (added) reload();
+    } catch (e) {
+      console.error("Error adding ingredient:", e);
+      dbError(notify, "add ingredient", "The ingredient was not added.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
-    <ul>
-      {items?.map((i) => (
-        <li key={i.inventoryId} className={ROW} style={{ background: stockColor(i) }}>
-          <span className={INFO}>
-            {`#${i.inventoryId} ${i.name}:\n- Stock: ${i.stock}\n- Minimum Stock: ${i.minStock}\n- Next Shipment: ${i.nextShipment}\n- Shelf Life: ${i.shelfLife}`}
-          </span>
-          <button disabled={busyId === i.inventoryId} onClick={() => changeStock(i)}>Change Stock</button>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Ingredient Stock</h1>
+      </div>
+
+      <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
+      <button disabled={busyId === "add"} onClick={addIngredient} style={{ marginBottom: "20px" }}>Add Ingredient</button>
+
+      <fieldset style={{ border: "1px solid #000", padding: "8px", marginBottom: "16px" }}>
+        <legend>Stock Levels</legend>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FFFFFF", display: "inline-block", marginRight: 8 }}></div>
+        <label>Well Stocked</label>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FFCC00", display: "inline-block", marginLeft: 16, marginRight: 8 }}></div>
+        <label>Near Minimum Stock</label>
+        <div style={{ width: 20, height: 20, border: "1px solid #000", background: "#FF3333", display: "inline-block", marginLeft: 16, marginRight: 8 }}></div>
+        <label>Below Minimum Stock</label>
+      </fieldset>
+
+      <ul>
+        {items?.map((i) => (
+          <li key={i.inventoryId} className={ROW} style={{ background: stockColor(i) }}>
+            <span className={INFO}>
+              {`#${i.inventoryId} ${i.name}:\n- Stock: ${i.stock}\n- Minimum Stock: ${i.minStock}\n- Next Shipment: ${i.nextShipment}\n- Shelf Life: ${i.shelfLife}`}
+            </span>
+            <button disabled={busyId === i.inventoryId} onClick={() => changeStock(i)}>Change Stock</button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
 /* ------------------------------ Bar charts (Items Sold / Product Usage) ------------------------------ */
-function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, ask }) {
+function ChartTab({ headTitle, endpoint, title, rangePrefix, valueLabel, failure, notify, ask }) {
   const [chart, setChart] = useState({ title, rows: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const load = useCallback(async (range) => {
     const qs = range ? `?start=${encodeURIComponent(range.start)}&end=${encodeURIComponent(range.end)}` : "";
+    setLoading(true);
+    setError(null);
     try {
       const rows = await api(`/manager/${endpoint}${qs}`);
       setChart({
@@ -395,7 +609,10 @@ function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, a
         rows: rows.map((r) => ({ label: r.label ?? `#${r.id}-${r.name} ${r.value}`, value: r.value })),
       });
     } catch {
+      setError(null);
       notify(...(range ? failure : LOAD_FAILED));
+    } finally {
+      setLoading(false);
     }
   }, [endpoint]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(null); }, [load]);
@@ -415,9 +632,15 @@ function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, a
   }
 
   return (
-    <>
+    <><div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>{headTitle}</h1>
+      </div>
+
+      <LoadBar loading={loading} error={error} hasData={chart.rows !== null} reload={() => load(null)}/>
       <div>
         <DateRangePicker label="Change Time Period" granularity="day" onChange={changePeriod}/>
+        <button onClick={() => { setDateRange(null); load(null); }} style={{margin: "10px 0 0 10px"}}>Reset Time Period</button>
       </div>
       <div className={TOOLBAR}>
         <h2 className={TOOLBAR_TITLE}>{chart.title}</h2>
@@ -435,13 +658,13 @@ function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, a
           </ResponsiveContainer>
         </div>
       )}
-    </>
+    </div></>
   );
 }
 
 /* ------------------------------ Order History ------------------------------ */
 function ReceiptsTab({ notify }) {
-  const { data: rows } = useApi("/manager/receipts", notify);
+  const { data: rows, loading, error, reload, setData } = useApi("/manager/receipts", notify);
   const receipts = [];
   for (const r of rows ?? []) {
     let g = receipts.at(-1);
@@ -450,6 +673,12 @@ function ReceiptsTab({ notify }) {
   }
   return (
     <div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Order History</h1>
+      </div>
+
+      <LoadBar loading={loading} error={error} hasData={rows !== null} reload={reload} />
+
       {receipts.map((g) => (
         <details className="border border-[grey] rounded-[10px] mb-1.5 px-3 py-1.5" key={g.id} name="receipts">
           <summary className="cursor-pointer font-bold">Receipt {g.id}</summary>
@@ -460,6 +689,7 @@ function ReceiptsTab({ notify }) {
           <p className="my-1.5 text-[#666]">{g.timestamp}</p>
         </details>
       ))}
+
     </div>
   );
 }
@@ -488,6 +718,9 @@ function XReportTab({ notify }) {
   const data = rows?.map((r) => ({ label: `${r.hour}:00`, sales: r.orders, revenueCents: r.revenueCents }));
   return (
     <>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>X Report</h1>
+      </div>
       <div className={TOOLBAR}><h2 className={TOOLBAR_TITLE}>Sales Per Hour</h2></div>
       {data && (
         <div className="w-full" style={{ height: 420 }}>
@@ -517,7 +750,7 @@ export default function Manager({ onChangeView }) {
   const [notice, setNotice] = useState(null);
   const [dialog, setDialog] = useState(null);
 
-  const notify = (title, header, details) => setNotice({ id: Date.now(), title, header, details });
+  const notify = useCallback((title, header, details) => { setNotice({ id: Date.now(), title, header, details });}, []);
   // Promise-based prompt: mirrors Dialog.showAndWait() so the tab code reads like the Java.
   const ask = (config) => new Promise((resolve) => setDialog({ ...config, resolve }));
   const closeDialog = (value) => { dialog.resolve(value); setDialog(null); };
@@ -525,11 +758,11 @@ export default function Manager({ onChangeView }) {
   const tabs = [
     ["Menu Items", <MenuTab notify={notify} ask={ask} />],
     ["Ingredient Stock", <StockTab notify={notify} ask={ask} />],
-    ["Product Usage", <ChartTab endpoint="stock-usage" title="Products Used in Whole Time Period"
+    ["Product Usage", <ChartTab headTitle="Product Usage" endpoint="stock-usage" title="Products Used in Whole Time Period"
       rangePrefix="Stock Used" valueLabel="Product Used" notify={notify} ask={ask}
       failure={["Stock Graph Update Failed", "The stock graph could not be updated.", "Please enter valid dates."]} />],
     ["Order History", <ReceiptsTab notify={notify} />],
-    ["Items Sold", <ChartTab endpoint="sales" title="Items Sold in Whole Time Period"
+    ["Items Sold", <ChartTab headTitle="Items Sold" endpoint="sales" title="Items Sold in Whole Time Period"
       rangePrefix="Items Sold" valueLabel="Number Sold" notify={notify} ask={ask}
       failure={["Sales Graph Update Failed", "The sales graph could not be updated.", "Please enter valid dates."]} />],
     ["X Report", <XReportTab notify={notify} />],
