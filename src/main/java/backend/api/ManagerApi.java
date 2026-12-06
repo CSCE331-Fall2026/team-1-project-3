@@ -1,18 +1,14 @@
 package backend.api; 
 
-import backend.api.Dtos.ManagerMenuItem;
-import backend.api.Dtos.NewMenuItem;
-import backend.api.Dtos.NewInventoryItem;
-import backend.api.Dtos.Point;
-import backend.api.Dtos.PriceChange;
-import backend.api.Dtos.Receipt;
-import backend.api.Dtos.Stock;
-import backend.api.Dtos.StockChange;
-import backend.api.Dtos.StockResult;
-import backend.api.Dtos.XPoint;
-import backend.database.ManagerRepository;
-import backend.database.ManagerRepository.GraphPoint;
-import backend.models.StockUpdateResult;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,16 +20,21 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import backend.models.InventoryRecord;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeParseException;
-import java.util.List;
-import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import backend.api.Dtos.ManagerMenuItem;
+import backend.api.Dtos.NewInventoryItem;
+import backend.api.Dtos.NewMenuItem;
+import backend.api.Dtos.Point;
+import backend.api.Dtos.PriceChange;
+import backend.api.Dtos.Receipt;
+import backend.api.Dtos.Stock;
+import backend.api.Dtos.StockChange;
+import backend.api.Dtos.StockResult;
+import backend.api.Dtos.XPoint;
+import backend.database.ManagerRepository;
+import backend.database.ManagerRepository.GraphPoint;
+import backend.models.InventoryRecord;
+import backend.models.StockUpdateResult;
 
 /** Replaces the database work done by ManagerController and the two list cells. */
 @RestController
@@ -123,8 +124,8 @@ public class ManagerApi {
             body.stock(),
             body.minStock(),
             body.unitSize() == null ? 0.0f : body.unitSize().floatValue(),
-            body.shelfLife(),
-            body.nextShipment()
+            body.nextShipment(),
+            body.shelfLife()
         );
 
         return ResponseEntity.status(201).body(Map.of("added", added));

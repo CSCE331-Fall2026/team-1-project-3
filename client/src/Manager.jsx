@@ -549,8 +549,7 @@ function StockTab({ notify, ask }) {
           stock: Number(v.stock),
           minStock: Number(v.minStock),
           nextShipment: v.nextShipment,
-          shelfLife: v.shelfLife,
-          unitSize: parseFloat(v.unitSize),
+          shelfLife: v.shelfLife
         },
       });
       if (added) reload();

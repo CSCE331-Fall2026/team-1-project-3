@@ -1,6 +1,5 @@
 package backend.database; 
 
-import backend.models.*;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -12,6 +11,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import backend.models.InventoryRecord;
+import backend.models.ManagerData;
+import backend.models.MenuRecord;
+import backend.models.ReceiptRecord;
+import backend.models.SalesRecord;
+import backend.models.StockGraphRecord;
+import backend.models.StockRecord;
+import backend.models.StockUpdateResult;
+import backend.models.XRecord;
 
 /** Handles manager dashboard reads and updates in PostgreSQL. */
 public final class ManagerRepository {
@@ -60,8 +69,14 @@ public final class ManagerRepository {
                         stmt.setInt(4, stock);
                         stmt.setInt(5, minStock);
                         stmt.setFloat(6, unitSize);
-                        stmt.setString(7, nextShipment);
-                        stmt.setString(8, shelfLife);
+                        stmt.setTimestamp(7,
+                            nextShipment == null ? null :
+                            java.sql.Timestamp.valueOf(nextShipment)
+                        );
+                        stmt.setTimestamp(8,
+                            shelfLife == null ? null :
+                            java.sql.Timestamp.valueOf(shelfLife)
+                        );
                     if (stmt.executeUpdate() != 1) {
                         connection.rollback();
                         return false;
