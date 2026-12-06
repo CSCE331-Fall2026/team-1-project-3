@@ -1,4 +1,3 @@
-//TODO : go back to full time period button
 import { useCallback, useEffect, useState, useRef } from "react";
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -404,10 +403,7 @@ function MenuTab({ notify, ask }) {
       </div>
 
       <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
-    
-      <div className={TOOLBAR}>
-        <button disabled={busyId === "add"} onClick={addItem}>Add Menu Item</button>
-      </div>
+      <button disabled={busyId === "add"} onClick={addItem} style={{ marginBottom: "20px" }}>Add Menu Item</button>
 
       <div>
         <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Entrees</h2>
@@ -431,7 +427,7 @@ function MenuTab({ notify, ask }) {
         </ul>
       </div>
 
-      <hr style={{ margin: "2px" }}></hr>
+      <hr style={{ margin: "20px 0 20px 0" }}></hr>
 
       <div>
         <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Sides</h2>
@@ -455,7 +451,7 @@ function MenuTab({ notify, ask }) {
         </ul>
       </div>
 
-      <hr style={{ margin: "2px" }}></hr>
+      <hr style={{ margin: "20px 0 20px 0" }}></hr>
 
       <div>
         <h2 style={{ fontSize: "20px", fontWeight: "bold" }}>Drinks</h2>
@@ -602,6 +598,7 @@ function ChartTab({ headTitle, endpoint, title, rangePrefix, valueLabel, failure
       <LoadBar loading={loading} error={error} hasData={chart.rows !== null} reload={() => load(null)}/>
       <div>
         <DateRangePicker label="Change Time Period" granularity="day" onChange={changePeriod}/>
+        <button onClick={() => { setDateRange(null); load(null); }} style={{margin: "10px 0 0 10px"}}>Reset Time Period</button>
       </div>
       <div className={TOOLBAR}>
         <h2 className={TOOLBAR_TITLE}>{chart.title}</h2>
