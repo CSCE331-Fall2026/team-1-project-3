@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import backend.database.CashierRepository.CheckoutOutcome;
 import com.zaxxer.hikari.HikariDataSource;
-import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -15,7 +14,6 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -92,13 +90,8 @@ class ReceiptStatusSchemaTest {
     }
 
     private static CheckoutOutcome checkout(CashierRepository repository) {
-        TreeMap<Integer, Integer> cart = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> prices = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> totals = new TreeMap<>();
-        cart.put(10, 1);
-        prices.put(10, new BigDecimal("5.00"));
-        totals.put(10, new BigDecimal("5.00"));
-        return repository.checkout(1, 1, cart, prices, totals);
+        return repository.checkout(1, 1,
+                java.util.List.of(new CashierRepository.CartLine(null, 1, java.util.List.of(10), 500L)));
     }
 
     /** Runs a whole script on its own connection; closing it rolls back a transaction a failed script left open. */

@@ -1,7 +1,7 @@
 import { useRef, useEffect, useMemo, useState } from "react";
 import {
   api, CATEGORY, MEAL_SIZES, money,
-  singleLine, mealLine, lineTotal, describeLine, flattenCart,
+  singleLine, mealLine, lineTotal, describeLine, checkoutLines, checkoutKey, checkoutResult,
 } from "./lib.js";
 import { Notice } from "./ui.jsx";
 import BowlImg from './resources/Bowl.avif';
@@ -160,22 +160,27 @@ export default function Customer({ onChangeView }) {
         "Do not retry. Verify the receipt with a manager before submitting another order.");
       setCheckoutState("uncertain"); // stays locked, like the original
     };
+    // #58/#96/#97: status-aware outcome, same key on retry, and staff orders need a live login
+    let result;
     try {
       const { outcome } = await api("/checkout", {
         method: "POST",
         // AI generated, fixes from Pablo's review on PR #69, kiosk orders dont send a user anymore
-        body: { locationId: LOCATION_ID, items: flattenCart(cartLines) },
+        body: {
+          locationId: LOCATION_ID,
+          checkoutKey: checkoutKey(cartLines),
+          lines: checkoutLines(cartLines),
+        },
       });
-      if (outcome === "UNCERTAIN") return uncertain();
-      if (outcome === "SUCCESS") {
-        setCartLines([]);
-        say("Order Complete", null, "Order recorded successfully.");
-      } else {
-        say("Checkout Failed", "The order was not recorded.", "Please verify inventory and try again.");
-      }
+      result = checkoutResult(outcome);
     } catch (err) {
-      // No HTTP response at all (dropped connection): the order may or may not have been saved.
-      if (!err.status) return uncertain();
+      result = checkoutResult(null, err);
+    }
+    if (result === "UNCERTAIN") return uncertain();
+    if (result === "SUCCESS") {
+      setCartLines([]);
+      say("Order Complete", null, "Order recorded successfully.");
+    } else {
       say("Checkout Failed", "The order was not recorded.", "Please verify inventory and try again.");
     }
     setCheckoutState("idle");

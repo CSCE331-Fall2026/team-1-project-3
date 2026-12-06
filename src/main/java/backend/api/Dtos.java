@@ -69,8 +69,10 @@ public final class Dtos {
 
     // ---- requests (boxed types so a missing field arrives as null and can be rejected) ----
     // AI generated, fixes from Pablo's review on PR #69, removed userId since the server takes it from the token
-    public record CheckoutRequest(Integer locationId, java.util.List<Line> items) {
-        public record Line(Integer itemId, Integer quantity, Long listPriceCents, Long totalCents) {
+    // #103/#97/#96: meal structure instead of priced lines, an idempotency key, and a staff flag
+    public record CheckoutRequest(Integer locationId, String checkoutKey, Boolean staff, java.util.List<Line> lines) {
+        /** size: BOWL | PLATE | BIGGER_PLATE (itemIds = its mains and one side) or null (one single item). */
+        public record Line(String size, Integer quantity, java.util.List<Integer> itemIds, Long totalCents) {
         }
     }
 
