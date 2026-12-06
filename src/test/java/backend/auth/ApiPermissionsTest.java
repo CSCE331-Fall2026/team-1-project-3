@@ -196,7 +196,7 @@ class ApiPermissionsTest {
         mvc.perform(bearer(post("/api/kitchen/orders/1/complete"), token)).andExpect(status().isNotFound());
         // writes reach ManagerApi, but the embedded database is empty, so each is refused there or changes nothing
         List<MockHttpServletRequestBuilder> writes = managerWrites();
-        int[] expected = {400, 400, 404, 200, 200}; // add, update: bad body; price: no item 1; delete, stock: no row
+        int[] expected = {400, 400, 404, 404, 404}; // add, update: bad body; price, delete, stock: no such row
         for (int i = 0; i < writes.size(); i++) {
             mvc.perform(bearer(writes.get(i), token)).andExpect(status().is(expected[i]));
         }

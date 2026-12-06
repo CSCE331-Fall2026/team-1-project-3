@@ -118,7 +118,7 @@ function MenuTab({ notify, ask }) {
       if (updated) reload();
       } catch (e) {
         console.error("Error updating menu item:", e);
-        dbError(notify, "edit menu item", "The menu item was not updated.");
+        dbError(notify, "edit menu item", e.status < 500 ? e.message : "The menu item was not updated.");
       } finally {
         setBusyId(null);
     }
@@ -130,8 +130,8 @@ function MenuTab({ notify, ask }) {
       const { removed } = await api(`/manager/menu/${item.itemId}`, { method: "DELETE" });
       if (removed) setData((list) => list.filter((i) => i.itemId !== item.itemId));
       else dbError(notify, "remove menu item", "The menu item was not active.");
-    } catch {
-      dbError(notify, "remove menu item", "The database update failed.");
+    } catch (e) {
+      dbError(notify, "remove menu item", e.status < 500 ? e.message : "The database update failed.");
     } finally {
       setBusyId(null);
     }
@@ -198,7 +198,7 @@ function MenuTab({ notify, ask }) {
       if (added) reload();
     } catch (e) {
       console.error("Error adding menu item:", e);
-      dbError(notify, "add menu item", "The menu item was not added.");
+      dbError(notify, "add menu item", e.status < 500 ? e.message : "The menu item was not added.");
     } finally {
       setBusyId(null);
     }
@@ -363,8 +363,8 @@ function StockTab({ notify, ask }) {
         setData((list) => list.filter((i) => i.inventoryId !== item.inventoryId));
         dbError(notify, "update stock", "The inventory record no longer exists.");
       }
-    } catch {
-      dbError(notify, "update stock", "The database update failed.");
+    } catch (e) {
+      dbError(notify, "update stock", e.status < 500 ? e.message : "The database update failed.");
     } finally {
       setBusyId(null);
     }
