@@ -235,7 +235,9 @@ function MenuTab({ notify, ask }) {
       fields: [
         { name: "itemId", label: "Item ID:" },
         { name: "categoryId", label: <span>Category ID<br />(1 - entree,<br />2 - appetizer,<br />3 - drink):</span> },
-        { name: "nutrition", label: <span>Nutrition Info<br />(eg. calories<br />and allergens):</span>, multiline: true },
+        { name: "nutrition", label: <span>Nutrition Info<br />(eg. calories<br />and allergens):</span>, 
+          defaultValue: "Calories: \nTotal Fat: \nSaturated Fat: \nTrans Fat: \nCholesterol: \nSodium: \nTotal Carbohydrate: \nDietary Fiber: \nTotal Sugars: \nProtein: ", 
+          multiline: true },
         { name: "price", label: "Item Price:" },
         { name: "unitSize", label: <span>Unit Size<br />(eg. grams per serving):</span> },
         { name: "name", label: "Item Name:" },
