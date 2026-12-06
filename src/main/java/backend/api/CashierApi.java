@@ -5,6 +5,7 @@ import backend.api.Dtos.MenuItem;
 import backend.auth.StaffToken;
 import backend.database.CashierRepository;
 import backend.database.CashierRepository.CheckoutOutcome;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -53,7 +54,14 @@ public class CashierApi {
         CheckoutOutcome outcome = repository.checkout(request.locationId(), userId,
                 quantities, listPrices, totals);
         if (outcome == CheckoutOutcome.REJECTED) return rejected();
-        return ResponseEntity.ok(Map.of("outcome", outcome.name())); // SUCCESS | FAILURE | UNCERTAIN
+        HttpStatus status = HttpStatus.OK;
+        if (outcome == CheckoutOutcome.FAILURE) {
+            status = HttpStatus.CONFLICT;
+        }
+        else if (outcome == CheckoutOutcome.UNCERTAIN) {
+            status = HttpStatus.INTERNAL_SERVER_ERROR;
+        }
+        return ResponseEntity.status(status).body(Map.of("outcome", outcome.name()));
     }
 
     private static ResponseEntity<Map<String, String>> rejected() {

@@ -116,6 +116,9 @@ export default function Cashier({ onChangeView }) {
     } catch (err) {
       // No HTTP response at all (dropped connection): the order may or may not have been saved.
       if (!err.status) return uncertain();
+      if (err.data?.outcome === "UNCERTAIN") {
+        return uncertain();
+      }
       say("Checkout Failed", "The order was not recorded.", "Please verify inventory and try again.");
     }
     setCheckoutState("idle");

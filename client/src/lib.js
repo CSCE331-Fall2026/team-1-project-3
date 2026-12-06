@@ -51,6 +51,7 @@ export async function api(path, { method = "GET", body, signal } = {}) {
   if (!res.ok) {
     const err = new Error(data?.error ?? res.statusText);
     err.status = res.status;
+    err.data = data;
     throw err;
   }
   return data;
