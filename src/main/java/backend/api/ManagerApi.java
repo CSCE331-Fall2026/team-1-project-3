@@ -37,6 +37,10 @@ import backend.models.InventoryRecord;
 import backend.models.StockUpdateResult;
 
 /** Replaces the database work done by ManagerController and the two list cells. */
+/** The api of Manager, handling menu items, inventory, and reports.
+ * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+ * ManagerApi
+ */
 @RestController
 @RequestMapping("/api/manager")
 public class ManagerApi {
@@ -46,11 +50,20 @@ public class ManagerApi {
 
     /* ---- Menu items ---- */
 
+    /** Returns the menu items, with their categories and prices. 
+     * @return a list of menu items, each with its category and price
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @GetMapping("/menu")
     public List<ManagerMenuItem> menu() throws Exception {
         return repository.loadMenu().stream().map(ManagerMenuItem::of).toList();
     }
 
+    /** Adds a new menu item.
+     * @param body the details of the new menu item
+     * @return a response indicating whether the item was added
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @PostMapping("/menu")
     public ResponseEntity<?> addMenuItem(@RequestBody NewMenuItem body) throws Exception {
         if (!validMenuItem(body)) return invalid("Invalid menu item");
@@ -61,18 +74,33 @@ public class ManagerApi {
         return ResponseEntity.status(201).body(Map.of("added", true));
     }
 
+    /** Returns the current inventory levels.
+     * @return a list of inventory records
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @GetMapping("/inventory")
     public ResponseEntity<?> getInventory() throws Exception {
         List<InventoryRecord> inventory = repository.loadInventory();
         return ResponseEntity.ok(Map.of("inventory", inventory));
     }
 
+    /** Returns the ingredients for a specific menu item.
+     * @param itemId the ID of the menu item
+     * @return a list of ingredient IDs
+     * @author Ashley Hoang
+    */
     @GetMapping("/menu/{itemId}/ingredients")
     public ResponseEntity<?> getItemIngredients(@PathVariable int itemId) throws Exception {
         List<Integer> ingredientIds = repository.getItemIngredients(itemId);
         return ResponseEntity.ok(Map.of("ingredientIds", ingredientIds));
     }
 
+    /** Updates an existing menu item.
+     * @param itemId the ID of the menu item to update
+     * @param body the updated details of the menu item
+     * @return a response indicating whether the item was updated
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @PutMapping("/menu/{itemId}")
     public ResponseEntity<?> updateMenuItem(@PathVariable int itemId, @RequestBody NewMenuItem body) throws Exception {
         if (!validMenuItem(body)) return invalid("Invalid menu item");
@@ -92,6 +120,12 @@ public class ManagerApi {
         return ResponseEntity.ok(Map.of("updated", true));
     }
 
+    /** Changes the price of a menu item.
+     * @param id the ID of the menu item
+     * @param body the new price details
+     * @return a response indicating the new price or an error
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @PatchMapping("/menu/{id}/price")
     public ResponseEntity<?> changePrice(@PathVariable int id, @RequestBody PriceChange body) throws Exception {
         if (!Money.valid(body.priceCents())) return invalid("Invalid price");
@@ -100,6 +134,11 @@ public class ManagerApi {
         return ResponseEntity.ok(Map.of("priceCents", Math.round(price * 100)));
     }
 
+    /** Removes a menu item.
+     * @param id the ID of the menu item to remove
+     * @return a response indicating whether the item was removed
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @DeleteMapping("/menu/{id}")
     public ResponseEntity<?> removeMenuItem(@PathVariable int id) throws Exception {
         if (!repository.removeMenuItem(id)) return notFound("Menu item not found or already removed");
@@ -108,11 +147,20 @@ public class ManagerApi {
 
     /* ---- Ingredient stock ---- */
 
+    /** Returns the current stock levels.
+     * @return a list of stock records
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @GetMapping("/stock")
     public List<Stock> stock() throws Exception {
         return repository.loadStock().stream().map(Stock::of).toList();
     }
 
+    /** Adds a new inventory item.
+     * @param body the details of the new inventory item
+     * @return a response indicating whether the item was added
+     * @author Ashley Hoang
+    */
     @PostMapping("/stock")
     public ResponseEntity<?> addInventoryItem(@RequestBody NewInventoryItem body) throws Exception {
         if (body.inventoryId() == null || body.name() == null || body.name().isBlank())
@@ -131,6 +179,12 @@ public class ManagerApi {
         return ResponseEntity.status(201).body(Map.of("added", added));
     }
 
+    /** Changes the stock level of an inventory item.
+     * @param id the ID of the inventory item
+     * @param body the stock change details
+     * @return a response indicating the new stock level or an error
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @PatchMapping("/stock/{id}")
     public ResponseEntity<?> changeStock(@PathVariable int id, @RequestBody StockChange body) throws Exception {
         if (body.delta() == null || Math.abs((long) body.delta()) > MAX_STOCK) return invalid("Invalid stock change");
@@ -142,6 +196,12 @@ public class ManagerApi {
 
     /* ---- Charts. Omit start and end for the whole period. ---- */
 
+    /** Returns sales data for a given date range or the whole period if no dates are provided.
+     * @param start the start date (optional)
+     * @param end the end date (optional)
+     * @return a response containing sales data points
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @GetMapping("/sales")
     public ResponseEntity<?> sales(@RequestParam(required = false) String start,
             @RequestParam(required = false) String end) throws Exception {
@@ -152,6 +212,12 @@ public class ManagerApi {
         return ResponseEntity.ok(whole);
     }
 
+    /** Returns stock usage data for a given date range or the whole period if no dates are provided.
+     * @param start the start date (optional)
+     * @param end the end date (optional)
+     * @return a response containing stock usage data points
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @GetMapping("/stock-usage")
     public ResponseEntity<?> stockUsage(@RequestParam(required = false) String start,
             @RequestParam(required = false) String end) throws Exception {
@@ -164,11 +230,19 @@ public class ManagerApi {
 
     /* ---- Order history and X report ---- */
 
+    /** Returns receipts for the manager to view.
+     * @return a list of receipts
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @GetMapping("/receipts")
     public List<Receipt> receipts() throws Exception {
         return repository.loadRecentReceipts().stream().map(Receipt::of).toList();
     }
 
+    /** Returns the X report for the manager to view.
+     * @return a list of X report points
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     @GetMapping("/x-report")
     public List<XPoint> xReport() throws Exception {
         return repository.loadXReport().stream().map(XPoint::of).toList();
@@ -176,12 +250,22 @@ public class ManagerApi {
 
     /* ---- helpers ---- */
 
-    /** A chart query over [start, endExclusive). */
+    /** A chart query over [start, endExclusive) for Mangaer graphs
+     * @author Ashley Hoang
+    */
     private interface DateRangeQuery {
         List<GraphPoint> load(LocalDateTime start, LocalDateTime endExclusive) throws Exception;
     }
 
     /** Validates the range before any database work, then runs the query. */
+    /** Validates the date range and executes the provided query to retrieve data points.
+     * @param start the start date as a string
+     * @param end the end date as a string
+     * @param query the query to execute if the date range is valid
+     * @return a ResponseEntity containing the result or an error message
+     * @throws Exception if an error occurs during query execution
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     private static ResponseEntity<?> dateRangeReport(String start, String end, DateRangeQuery query)
             throws Exception {
         if (omitted(start) || omitted(end)) return invalid("Provide both start and end");
@@ -198,6 +282,7 @@ public class ManagerApi {
      *
      * @param end true to return the exclusive bound just past the named day or second
      * @return the bound, or null if the text is not a real date and time in that format
+     * @author Ashley Hoang, Sharaf Mehmood
      */
     private static LocalDateTime reportTime(String text, boolean end) {
         Matcher m = REPORT_DATE.matcher(text);
@@ -212,10 +297,20 @@ public class ManagerApi {
         }
     }
 
+    /** Checks if a string is null or blank.
+     * @param s the string to check
+     * @return true if the string is null or blank, false otherwise
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     private static boolean omitted(String s) {
         return s == null || s.isBlank();
     }
 
+    /** Converts a list of GraphPoint objects to a list of Point objects.
+     * @param graph the list of GraphPoint objects
+     * @return a list of Point objects
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     private static List<Point> points(List<GraphPoint> graph) {
         return graph.stream().map(p -> new Point(p.label, p.value)).toList();
     }
@@ -236,10 +331,20 @@ public class ManagerApi {
         return ResponseEntity.status(404).body(Map.of("error", message));
     }
 
+    /** Returns an empty string if the input is null, otherwise returns the input string.
+     * @param s the input string
+     * @return an empty string if s is null, otherwise s
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     private static String orEmpty(String s) {
         return s == null ? "" : s;
     }
 
+    /** Returns a ResponseEntity with a bad request status and an error message.
+     * @param message the error message
+     * @return a ResponseEntity with a bad request status and the error message
+     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
+    */
     private static ResponseEntity<Map<String, String>> invalid(String message) {
         return ResponseEntity.badRequest().body(Map.of("error", message));
     }

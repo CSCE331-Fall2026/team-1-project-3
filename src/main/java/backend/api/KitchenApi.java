@@ -22,17 +22,36 @@ public class KitchenApi {
     private final ManagerRepository repository = new ManagerRepository();
     private final CashierRepository orders = new CashierRepository();
 
+    /**
+     * Returns a list of current stock items.
+     * @return a list of Stock objects representing the current stock
+     * @throws Exception
+     * @author Pablo Almanza
+     */
     @GetMapping("/stock")
     public List<Stock> stock() throws Exception {
         return repository.loadStock().stream().map(Stock::of).toList();
     }
 
+    /**
+     * Returns a list of pending kitchen orders.
+     * @return a list of KitchenOrder objects representing the pending orders
+     * @throws Exception
+     * @author Pablo Almanza
+     */
     @GetMapping("/orders")
     public List<KitchenOrder> pendingOrders() throws Exception {
         return orders.loadPendingOrders().stream().map(KitchenOrder::of).toList();
     }
 
     /** Idempotent: completing an already-completed order is 200 with changed=false. */
+    /**
+     * Completes an order with the given order ID.
+     * @param orderId
+     * @return ResponseEntity containing the order ID, status, and whether the order was changed
+     * @throws Exception
+     * @author Pablo Almanza
+     */
     @PostMapping("/orders/{orderId}/complete")
     public ResponseEntity<Map<String, Object>> complete(@PathVariable int orderId) throws Exception {
         if (orderId < 1)
