@@ -2,6 +2,7 @@ package backend.api;
 
 import backend.api.Dtos.ManagerMenuItem;
 import backend.api.Dtos.NewMenuItem;
+import backend.api.Dtos.NewInventoryItem;
 import backend.api.Dtos.Point;
 import backend.api.Dtos.PriceChange;
 import backend.api.Dtos.Receipt;
@@ -109,6 +110,24 @@ public class ManagerApi {
     @GetMapping("/stock")
     public List<Stock> stock() throws Exception {
         return repository.loadStock().stream().map(Stock::of).toList();
+    }
+
+    @PostMapping("/stock")
+    public ResponseEntity<?> addInventoryItem(@RequestBody NewInventoryItem body) throws Exception {
+        if (body.inventoryId() == null || body.name() == null || body.name().isBlank())
+            return invalid("Invalid inventory item");
+        boolean added = repository.addInventoryItem(
+            body.inventoryId(),
+            body.name(),
+            orEmpty(body.nutrition()),
+            body.stock(),
+            body.minStock(),
+            body.unitSize() == null ? 0.0f : body.unitSize().floatValue(),
+            body.shelfLife(),
+            body.nextShipment()
+        );
+
+        return ResponseEntity.status(201).body(Map.of("added", added));
     }
 
     @PatchMapping("/stock/{id}")
