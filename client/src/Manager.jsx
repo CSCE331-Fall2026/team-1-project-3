@@ -399,6 +399,10 @@ function MenuTab({ notify, ask }) {
     
     <>
     <div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Menu Items</h1>
+      </div>
+
       <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
     
       <div className={TOOLBAR}>
@@ -493,6 +497,10 @@ function StockTab({ notify, ask }) {
 
   return (
     <div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Ingredient Stock</h1>
+      </div>
+
       <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
 
       <fieldset style={{ border: "1px solid #000", padding: "8px", marginBottom: "16px" }}>
@@ -520,7 +528,7 @@ function StockTab({ notify, ask }) {
 }
 
 /* ------------------------------ Bar charts (Items Sold / Product Usage) ------------------------------ */
-function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, ask }) {
+function ChartTab({ headTitle, endpoint, title, rangePrefix, valueLabel, failure, notify, ask }) {
   const [chart, setChart] = useState({ title, rows: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -560,6 +568,10 @@ function ChartTab({ endpoint, title, rangePrefix, valueLabel, failure, notify, a
 
   return (
     <><div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>{headTitle}</h1>
+      </div>
+
       <LoadBar loading={loading} error={error} hasData={chart.rows !== null} reload={() => load(null)}/>
       <div>
         <DateRangePicker label="Change Time Period" granularity="day" onChange={changePeriod}/>
@@ -595,6 +607,10 @@ function ReceiptsTab({ notify }) {
   }
   return (
     <div>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Order History</h1>
+      </div>
+
       <LoadBar loading={loading} error={error} hasData={rows !== null} reload={reload} />
 
       {receipts.map((g) => (
@@ -636,6 +652,9 @@ function XReportTab({ notify }) {
   const data = rows?.map((r) => ({ label: `${r.hour}:00`, sales: r.orders, revenueCents: r.revenueCents }));
   return (
     <>
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>X Report</h1>
+      </div>
       <div className={TOOLBAR}><h2 className={TOOLBAR_TITLE}>Sales Per Hour</h2></div>
       {data && (
         <div className="w-full" style={{ height: 420 }}>
@@ -673,11 +692,11 @@ export default function Manager({ onChangeView }) {
   const tabs = [
     ["Menu Items", <MenuTab notify={notify} ask={ask} />],
     ["Ingredient Stock", <StockTab notify={notify} ask={ask} />],
-    ["Product Usage", <ChartTab endpoint="stock-usage" title="Products Used in Whole Time Period"
+    ["Product Usage", <ChartTab headTitle="Product Usage" endpoint="stock-usage" title="Products Used in Whole Time Period"
       rangePrefix="Stock Used" valueLabel="Product Used" notify={notify} ask={ask}
       failure={["Stock Graph Update Failed", "The stock graph could not be updated.", "Please enter valid dates."]} />],
     ["Order History", <ReceiptsTab notify={notify} />],
-    ["Items Sold", <ChartTab endpoint="sales" title="Items Sold in Whole Time Period"
+    ["Items Sold", <ChartTab headTitle="Items Sold" endpoint="sales" title="Items Sold in Whole Time Period"
       rangePrefix="Items Sold" valueLabel="Number Sold" notify={notify} ask={ask}
       failure={["Sales Graph Update Failed", "The sales graph could not be updated.", "Please enter valid dates."]} />],
     ["X Report", <XReportTab notify={notify} />],
