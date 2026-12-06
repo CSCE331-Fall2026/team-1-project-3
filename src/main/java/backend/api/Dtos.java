@@ -83,4 +83,8 @@ public final class Dtos {
 
     public record StockChange(Integer delta) {
     }
+
+    public record NewInventoryItem(Integer inventoryId, String name, String nutrition, Integer stock, Integer minStock,
+            Float unitSize, String nextShipment, String shelfLife) {
+    }
 }

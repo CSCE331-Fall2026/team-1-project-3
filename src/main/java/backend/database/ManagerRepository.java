@@ -43,6 +43,39 @@ public final class ManagerRepository {
         return stock;
     }
 
+    public boolean addInventoryItem(int inventoryId, String name, String nutrition, int stock, int minStock, float unitSize, String nextShipment, String shelfLife) throws Exception {
+
+        try (Connection connection = DatabaseConnection.open()) {
+            connection.setAutoCommit(false);
+            try {
+                //Insertion of new menu item
+                try (PreparedStatement stmt = connection.prepareStatement(
+                        "INSERT INTO inventory (inventory_id, name, nutrition, stock, min_stock, unit_size, next_shipment, shelf_life) "
+                            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+                        stmt.setInt(1, inventoryId);
+                        stmt.setString(2, name);
+                        stmt.setString(3, nutrition);
+                        stmt.setInt(4, stock);
+                        stmt.setInt(5, minStock);
+                        stmt.setFloat(6, unitSize);
+                        stmt.setString(7, nextShipment);
+                        stmt.setString(8, shelfLife);
+                    if (stmt.executeUpdate() != 1) {
+                        connection.rollback();
+                        return false;
+                    }
+                }
+
+                connection.commit();
+                return true;
+            } catch (Exception e) {
+                connection.rollback();
+                e.printStackTrace();
+                throw e;
+            }
+        }
+    }
+
     private static List<Integer> loadIngredientIDs(Connection connection, int itemId) throws SQLException {
         List<Integer> ingredientIds = new ArrayList<>();
         try (PreparedStatement statement = connection.prepareStatement(

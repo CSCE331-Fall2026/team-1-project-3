@@ -518,6 +518,48 @@ function StockTab({ notify, ask }) {
     }
   }
 
+  async function addIngredient() {
+    //Main item details
+    const v = await ask({
+      title: "Add Ingredient",
+      header: "Enter the details for the new ingredient:",
+      submitLabel: "Add Ingredient",
+      fields: [
+        { name: "inventoryId", label: "Inventory ID:" },
+        { name: "name", label: "Ingredient Name:" },
+        { name: "stock", label: "Initial Stock:" },
+        { name: "minStock", label: "Minimum Stock:" },
+        { name: "nextShipment", label: "Next Shipment Date (YYYY-MM-DD):", defaultValue: "2026-12-31 00:03:49"},
+        { name: "shelfLife", label: "Shelf Life (YYYY-MM-DD):", defaultValue: "2026-12-31 00:03:49" },
+      ],
+    });
+
+    if (!v) return;
+
+    //submit new ingredient
+    setBusyId("add");
+    try {
+      const { added } = await api("/manager/stock", {
+        method: "POST",
+        body: {
+          inventoryId: Number(v.inventoryId),
+          name: v.name,
+          stock: Number(v.stock),
+          minStock: Number(v.minStock),
+          nextShipment: v.nextShipment,
+          shelfLife: v.shelfLife,
+          unitSize: parseFloat(v.unitSize),
+        },
+      });
+      if (added) reload();
+    } catch (e) {
+      console.error("Error adding ingredient:", e);
+      dbError(notify, "add ingredient", "The ingredient was not added.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div>
       <div style={{ display: "flex", justifyContent: "center" }}>
@@ -525,6 +567,7 @@ function StockTab({ notify, ask }) {
       </div>
 
       <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload}/>
+      <button disabled={busyId === "add"} onClick={addIngredient} style={{ marginBottom: "20px" }}>Add Ingredient</button>
 
       <fieldset style={{ border: "1px solid #000", padding: "8px", marginBottom: "16px" }}>
         <legend>Stock Levels</legend>
