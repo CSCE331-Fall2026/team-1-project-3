@@ -21,7 +21,6 @@ public class LoginPage {
      * @param error an optional error message to display on the login page
      * @return the HTML content of the login page
      * @throws IOException if an error occurs while reading the login page template
-     * @author Pablo Almanza, Colby Ideker
      */
     @GetMapping(value = "/login", produces = MediaType.TEXT_HTML_VALUE)
     public String login(CsrfToken csrf, @RequestParam(required = false) String error) throws IOException {

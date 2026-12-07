@@ -1,1 +1,1 @@
-packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html","k":"18"},{"l":"backend.config"},{"l":"backend.database"},{"l":"backend.models"},{"l":"frontend.app"},{"l":"frontend.components"},{"l":"frontend.controllers"},{"l":"frontend.models"}];updateSearchResults();
+packageSearchIndex = [{"l":"All Packages","u":"allpackages-index.html"},{"l":"backend.api"},{"l":"backend.auth"},{"l":"backend.config"},{"l":"backend.database"},{"l":"backend.models"}];updateSearchResults();

@@ -119,7 +119,6 @@ public class CashierApi {
     /** The first attempt's outcome, or UNCERTAIN if it is still running after {@value #WAIT_SECONDS} seconds. 
      * @param first the first attempt for a checkout key
      * @return the checkout outcome of the first attempt, or UNCERTAIN if it is still running after {@value #WAIT_SECONDS} seconds
-     * @author Sharaf Mehmood
     */
     private static CheckoutOutcome awaitFirst(Attempt first) {
         try {
@@ -135,7 +134,6 @@ public class CashierApi {
     /** The request's cart as repository lines, or null if any field is missing or malformed. 
      * @param request the checkout request from the client
      * @return a list of cart lines or null if any field is missing or malformed
-     * @author Sharaf Mehmood
     */
     private static List<CartLine> cartLines(CheckoutRequest request) {
         if (request.locationId() == null || request.lines() == null || request.lines().isEmpty())
@@ -151,9 +149,7 @@ public class CashierApi {
         return lines;
     }
 
-    /** The best seller of each menu category, for the customer "Recommended" badges. 
-     * @author Sharaf Mehmood
-    */
+    /** The best seller of each menu category, for the customer "Recommended" badges. */
     @GetMapping("/top-sellers")
     public List<Map<String, Object>> topSellers() throws Exception {
         return repository.loadTopSellers().stream()
@@ -169,7 +165,6 @@ public class CashierApi {
      * @param status the HTTP status code to return
      * @param outcome the checkout outcome to return in the body
      * @return a ResponseEntity containing an error message and the corresponding HTTP status code
-     * @author Sharaf Mehmood
     */
     private static ResponseEntity<Map<String, String>> respond(HttpStatus status, CheckoutOutcome outcome) {
         return ResponseEntity.status(status).body(Map.of("outcome", outcome.name()));

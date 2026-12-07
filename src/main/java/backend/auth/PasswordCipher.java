@@ -32,7 +32,6 @@ public final class PasswordCipher {
      * Returns the readable version of the stored password, decrypting it if necessary.
      * @param stored the stored password
      * @return the readable password or the original if it cannot be decrypted
-     * @author Pablo Almanza, Colby Ideker
      */
     public String readable(String stored) {
         if (stored == null) {
@@ -63,7 +62,6 @@ public final class PasswordCipher {
      * @param blob the encrypted blob to decrypt
      * @param key the key to use for decryption
      * @return the decrypted password as a string, or null if decryption fails
-     * @author Pablo Almanza, Colby Ideker
      */
     private static String decrypt(byte[] blob, byte[] key) {
         try {
@@ -86,7 +84,6 @@ public final class PasswordCipher {
      * @param genKey the GEN_KEY string containing 32 numbers separated by spaces
      * @return a 2D byte array containing the forwards and backwards keys
      * @throws IllegalStateException if the GEN_KEY is invalid or does not contain exactly 32 numbers
-     * @author Pablo Almanza, Colby Ideker
      */
     private static byte[][] readKeys(String genKey) {
         if (genKey == null || genKey.isBlank()) {

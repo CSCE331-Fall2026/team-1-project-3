@@ -39,7 +39,6 @@ public final class ManagerRepository {
      *
      * @return a list of StockRecord objects representing the current stock
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public List<StockRecord> loadStock() throws Exception {
         try (Connection connection = DatabaseConnection.open(); Statement statement = connection.createStatement()) {
@@ -53,7 +52,6 @@ public final class ManagerRepository {
      * @param statement the SQL statement to execute
      * @return a list of StockRecord objects representing the current stock
      * @throws SQLException if a database access error occurs
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     private static List<StockRecord> readStock(Statement statement) throws SQLException {
         List<StockRecord> stock = new ArrayList<>();
@@ -81,7 +79,6 @@ public final class ManagerRepository {
      * @param shelfLife the shelf life for the new inventory item (can be null)
      * @return true if the insertion was successful, false otherwise
      * @throws Exception if any database operation fails
-     * @author Ashley Hoang
      */
     public boolean addInventoryItem(int inventoryId, String name, String nutrition, int stock, int minStock, float unitSize, LocalDateTime nextShipment, LocalDateTime shelfLife) throws Exception {
 
@@ -137,7 +134,6 @@ public final class ManagerRepository {
      * @param shelfLife the new shelf life for the inventory item (can be null)
      * @return true if the update was successful, false otherwise
      * @throws Exception if any database operation fails
-     * @author Ashley Hoang
      */
     private static List<Integer> loadIngredientIDs(Connection connection, int itemId) throws SQLException {
         List<Integer> ingredientIds = new ArrayList<>();
@@ -160,7 +156,6 @@ public final class ManagerRepository {
      *
      * @return a list of InventoryRecord objects representing the current inventory
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public List<InventoryRecord> loadInventory() throws Exception {
         List<InventoryRecord> inventory = new ArrayList<>();
@@ -193,7 +188,6 @@ public final class ManagerRepository {
      *
      * @return the dashboard data
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public ManagerData loadDashboard() throws Exception {
         try (Connection connection = DatabaseConnection.open(); Statement statement = connection.createStatement()) {
@@ -322,7 +316,6 @@ public final class ManagerRepository {
      * @param endExclusive the end date and time (exclusive)
      * @return a list of graph points representing the sales
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public List<GraphPoint> loadSalesGraph(LocalDateTime start, LocalDateTime endExclusive) throws Exception {
         List<GraphPoint> points = new ArrayList<>();
@@ -351,7 +344,6 @@ public final class ManagerRepository {
      * @param stockDelta the amount to change the stock by (can be positive or negative)
      * @return a StockUpdateResult containing the new stock level and status flags
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public StockUpdateResult updateStock(int inventoryId, int stockDelta) throws Exception {
         try (Connection connection = DatabaseConnection.open();
@@ -383,7 +375,6 @@ public final class ManagerRepository {
      * @param endExclusive the end date and time (exclusive)
      * @return a list of graph points representing the stock usage
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public List<GraphPoint> loadStockGraph(LocalDateTime start, LocalDateTime endExclusive) throws Exception {
         List<GraphPoint> points = new ArrayList<>();
@@ -413,7 +404,6 @@ public final class ManagerRepository {
      * @param newPrice the new price for the menu item
      * @return the updated price if successful, or null if the item was not found or the new price is invalid
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public Double updatePrice(int itemId, BigDecimal newPrice) throws Exception {
         try (Connection connection = DatabaseConnection.open();
@@ -433,7 +423,6 @@ public final class ManagerRepository {
      *
      * @return one row per hour that had sales
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public boolean addMenuItem(int itemId, int categoryId, String nutritionInfo,
         BigDecimal itemPrice, String size, String itemName, List<Integer> ingredientIds) throws Exception {
@@ -488,7 +477,6 @@ public final class ManagerRepository {
      * @param itemId the ID of the menu item
      * @return a list of inventory IDs representing the ingredients for the specified menu item
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public List<Integer> getItemIngredients(int itemId) throws Exception {
         List<Integer> ingredientIds = new ArrayList<>();
@@ -519,7 +507,6 @@ public final class ManagerRepository {
      * @param ingredientIds a list of inventory IDs representing the new ingredients for the menu item
      * @return true if the update was successful, false otherwise
      * @throws Exception if any database operation fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public boolean updateMenuItem(int itemId, int newItemId, int categoryId, String nutritionInfo,
             BigDecimal itemPrice, String size, String itemName, List<Integer> ingredientIds) throws Exception {
@@ -583,7 +570,6 @@ public final class ManagerRepository {
      * @param itemId the ID of the menu item to remove
      * @return true if the item was successfully marked as inactive, false otherwise
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public boolean removeMenuItem(int itemId) throws Exception {
         try (Connection connection = DatabaseConnection.open();
@@ -599,7 +585,6 @@ public final class ManagerRepository {
      *
      * @return one row per hour that had sales
      * @throws Exception if the database query fails
-     * @author Pablo Almanza, Ashley Hoang, Sharaf Mehmood
      */
     public List<XRecord> loadXReport() throws Exception {
         List<XRecord> records = new ArrayList<>();

@@ -7,7 +7,6 @@ import org.springframework.security.core.userdetails.User;
 
 /**
  * A logged in app_user row, role is ROLE_MANAGER, ROLE_CASHIER or ROLE_KITCHEN
- * @author Pablo Almanza, Colby Ideker
  */
 public class StaffPrincipal extends User {
     private final int userId;

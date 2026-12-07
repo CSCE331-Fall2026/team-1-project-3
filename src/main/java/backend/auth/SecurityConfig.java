@@ -58,7 +58,6 @@ public class SecurityConfig {
      * @param http the HttpSecurity object to configure
      * @return the security filter chain for the authorization server
      * @throws Exception if an error occurs while configuring the security filter chain
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     @Order(1)
@@ -81,7 +80,6 @@ public class SecurityConfig {
      * @param http the HttpSecurity object to configure
      * @return the security filter chain for the API endpoints
      * @throws Exception if an error occurs while configuring the security filter chain
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     @Order(2)
@@ -110,7 +108,6 @@ public class SecurityConfig {
      * @param http the HttpSecurity object to configure
      * @return the security filter chain for the default endpoints
      * @throws Exception if an error occurs while configuring the security filter chain
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     @Order(3)
@@ -125,7 +122,6 @@ public class SecurityConfig {
     /**
      * Configures the password encoder for encoding and verifying passwords.
      * @return the password encoder
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -138,7 +134,6 @@ public class SecurityConfig {
      * @param redirectUris the list of redirect URIs for the registered client
      * @return the registered client repository
      * @throws Exception if an error occurs while configuring the registered clients
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     RegisteredClientRepository registeredClients(@Value("${app.oauth.redirect-uris}") List<String> redirectUris) {
@@ -161,7 +156,6 @@ public class SecurityConfig {
      * Configures the JWK source for signing the tokens.
      * @return the JWK source for signing the tokens
      * @throws Exception if an error occurs while configuring the JWK source
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     JWKSource<SecurityContext> signingKey() throws Exception {
@@ -177,7 +171,6 @@ public class SecurityConfig {
      * Configures the JWT decoder for decoding the signed tokens.
      * @param signingKey the JWK source for signing the tokens
      * @return the JWT decoder
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     JwtDecoder jwtDecoder(JWKSource<SecurityContext> signingKey) {
@@ -187,7 +180,6 @@ public class SecurityConfig {
     /**
      * Configures the authorization server settings.
      * @return the authorization server settings
-     * @author Pablo Almanza, Colby Ideker
      */
     @Bean
     AuthorizationServerSettings authorizationServerSettings() {

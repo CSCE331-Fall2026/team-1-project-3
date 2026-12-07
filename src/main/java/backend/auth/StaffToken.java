@@ -31,7 +31,6 @@ public class StaffToken {
 
     /**
      * the logged in staff member's user_id, or null if there's no token (customer kiosk)
-     * @author Pablo Almanza, Colby Ideker
      */
     public static Integer userId(Principal principal) {
         Jwt token = tokenOf(principal);
@@ -47,7 +46,6 @@ public class StaffToken {
 
     /**
      * the logged in staff member's name, or null if there's no token (customer kiosk)
-     * @author Pablo Almanza, Colby Ideker
      */
     private static Jwt tokenOf(Principal principal) {
         if (principal instanceof JwtAuthenticationToken jwtAuth) {

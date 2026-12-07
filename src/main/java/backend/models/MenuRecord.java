@@ -1,14 +1,12 @@
 package backend.models;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 
 
 /**
  * This class represents a menu record, including the item ID, name, and price.
- *
- * @author Pablo Almanza
  */
 
 public final class MenuRecord {
@@ -28,8 +26,6 @@ public final class MenuRecord {
      * @param name       the item's name
      * @param categoryID the item's category ID
      * @param ingredientIDs the list of ingredient IDs
-     * @author Pablo Almanza
-     * @author Ashley Hoang
      */
 
     //for new menu items: ingredientIDs can be passed
@@ -58,8 +54,6 @@ public final class MenuRecord {
      * Returns the menu item's database ID.
      *
      * @return the menu item ID
-     * @author Pablo Almanza
-     * @author Ashley Hoang
      */
     public int getItemID() {
         return itemID;
@@ -69,8 +63,6 @@ public final class MenuRecord {
      * Returns the menu item's price.
      *
      * @return the menu item price
-     * @author Pablo Almanza
-     * @author Ashley Hoang
      */
     public BigDecimal getPrice() {
         return price;
@@ -80,8 +72,6 @@ public final class MenuRecord {
      * Returns the menu item's name.
      *
      * @return the menu item name
-     * @author Pablo Almanza
-     * @author Ashley Hoang
      */
     public String getName() {
         return name;
@@ -91,8 +81,6 @@ public final class MenuRecord {
      * Returns the menu item's category ID.
      *
      * @return the menu item category ID
-     * @author Pablo Almanza
-     * @author Ashley Hoang
      */
     public int getCategoryID() {
         return categoryID;
@@ -102,7 +90,6 @@ public final class MenuRecord {
      * Returns the list of ingredient IDs for the menu item.
      *
      * @return the list of ingredient IDs
-     * @author Ashley Hoang
      */
     public List<Integer> getIngredientIDs() {
         return new ArrayList<>(ingredientIDs);
@@ -112,7 +99,6 @@ public final class MenuRecord {
      * Returns the nutritional information of the menu item.
      *
      * @return the menu item nutrition information
-     * @author Ashley Hoang
      */
     public String getNutrition() {
         return nutrition;
@@ -122,7 +108,6 @@ public final class MenuRecord {
      * Returns the unit size of the menu item.
      *
      * @return the menu item unit size
-     * @author Ashley Hoang
      */
     public String getUnitSize() {
         return unitSize;

@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 
 /**
  * Adds user id, name, and role to the access token so the api and react app know who it is
- * @author Pablo Almanza, Colby Ideker
  */
 @Component
 public class StaffClaims implements OAuth2TokenCustomizer<JwtEncodingContext> {

@@ -11,7 +11,6 @@ import backend.database.UserRepository.StaffAccount;
 
 /**
  * Where the login page gets users from, by the username column in app_user
- * @author Pablo Almanza, Colby Ideker
  */
 @Component
 public class StaffAccounts implements UserDetailsService {

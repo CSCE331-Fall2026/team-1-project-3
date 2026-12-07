@@ -26,7 +26,6 @@ public class KitchenApi {
      * Returns a list of current stock items.
      * @return a list of Stock objects representing the current stock
      * @throws Exception
-     * @author Pablo Almanza
      */
     @GetMapping("/stock")
     public List<Stock> stock() throws Exception {
@@ -37,7 +36,6 @@ public class KitchenApi {
      * Returns a list of pending kitchen orders.
      * @return a list of KitchenOrder objects representing the pending orders
      * @throws Exception
-     * @author Pablo Almanza
      */
     @GetMapping("/orders")
     public List<KitchenOrder> pendingOrders() throws Exception {
@@ -50,7 +48,6 @@ public class KitchenApi {
      * @param orderId
      * @return ResponseEntity containing the order ID, status, and whether the order was changed
      * @throws Exception
-     * @author Pablo Almanza
      */
     @PostMapping("/orders/{orderId}/complete")
     public ResponseEntity<Map<String, Object>> complete(@PathVariable int orderId) throws Exception {

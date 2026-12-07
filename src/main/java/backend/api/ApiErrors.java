@@ -18,7 +18,6 @@ public class ApiErrors {
     /** Handles database exceptions and returns appropriate HTTP responses. 
      * @param e the exception thrown during database operations
      * @return a ResponseEntity containing an error message and the corresponding HTTP status code
-     * @author Pablo Almanza
     */
     @ExceptionHandler({ SQLException.class, ClassNotFoundException.class })
     public ResponseEntity<Map<String, String>> database(Exception e) {
@@ -48,7 +47,6 @@ public class ApiErrors {
     /** Handles malformed request bodies and returns an appropriate HTTP response.
      * @param e the exception thrown when the request body is malformed
      * @return a ResponseEntity containing an error message and the corresponding HTTP status code
-     * @author Pablo Almanza
     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> malformedBody(HttpMessageNotReadableException e) {
