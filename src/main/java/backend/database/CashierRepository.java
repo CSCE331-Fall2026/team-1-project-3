@@ -67,6 +67,35 @@ public final class CashierRepository {
         return menu;
     }
 
+    /** The best-selling item of one category. */
+    public record TopSeller(int categoryId, int itemId, String name, long sold) {
+    }
+
+    /**
+     * Best seller per category among items on today's menu (active and in season), by units sold on receipts up to
+     * now (future-dated receipts are ignored); ties go to the lowest item_id. Categories with no sales are absent.
+     * MATERIALIZED keeps the planner from re-running the sales sum once per menu item.
+     */
+    public List<TopSeller> loadTopSellers() throws Exception {
+        final String SQL = "WITH sold AS MATERIALIZED (SELECT ri.item_id, SUM(ri.quantity) AS sold FROM receipt_item ri "
+                + "JOIN receipt r ON r.receipt_id = ri.receipt_id WHERE r.receipt_timestamp <= CURRENT_TIMESTAMP "
+                + "GROUP BY ri.item_id) "
+                + "SELECT DISTINCT ON (i.category_id) i.category_id, i.item_id, i.name, s.sold FROM sold s "
+                + "JOIN item i ON i.item_id = s.item_id "
+                + "WHERE i.category_id BETWEEN 1 AND 3 AND i.active = TRUE AND " + AVAILABLE_TODAY + " AND s.sold > 0 "
+                + "ORDER BY i.category_id, s.sold DESC, i.item_id";
+        List<TopSeller> sellers = new ArrayList<>();
+        try (Connection connection = DatabaseConnection.open();
+                PreparedStatement statement = connection.prepareStatement(SQL);
+                ResultSet resultSet = statement.executeQuery()) {
+            while (resultSet.next()) {
+                sellers.add(new TopSeller(resultSet.getInt("category_id"), resultSet.getInt("item_id"),
+                        resultSet.getString("name"), resultSet.getLong("sold")));
+            }
+        }
+        return sellers;
+    }
+
     /** Pending orders oldest first, with their items in the order they were rung up. */
     public List<KitchenOrderRecord> loadPendingOrders() throws Exception {
         final String SQL = "SELECT r.receipt_id, r.receipt_timestamp, r.status, ri.item_id, i.name, ri.quantity "
