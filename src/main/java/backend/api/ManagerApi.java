@@ -163,8 +163,7 @@ public class ManagerApi {
     */
     @PostMapping("/stock")
     public ResponseEntity<?> addInventoryItem(@RequestBody NewInventoryItem body) throws Exception {
-        if (body.inventoryId() == null || body.name() == null || body.name().isBlank())
-            return invalid("Invalid inventory item");
+        if (!validInventoryItem(body)) return invalid("Invalid inventory item");
         boolean added = repository.addInventoryItem(
             body.inventoryId(),
             body.name(),
@@ -172,11 +171,34 @@ public class ManagerApi {
             body.stock(),
             body.minStock(),
             body.unitSize() == null ? 0.0f : body.unitSize().floatValue(),
-            body.nextShipment(),
-            body.shelfLife()
+            optionalTime(body.nextShipment()),
+            optionalTime(body.shelfLife())
         );
 
         return ResponseEntity.status(201).body(Map.of("added", added));
+    }
+
+    /**
+     * Required fields present and within the inventory columns (DesignSql.sql): positive id, name 1-64 chars,
+     * nutrition up to 128, stock and minimum stock 0..MAX_STOCK, unit size not negative, dates yyyy-MM-dd[ HH:mm:ss].
+     */
+    private static boolean validInventoryItem(NewInventoryItem body) {
+        return body.inventoryId() != null && body.inventoryId() > 0
+                && body.name() != null && !body.name().isBlank() && body.name().length() <= 64
+                && (body.nutrition() == null || body.nutrition().length() <= 128)
+                && validStock(body.stock()) && validStock(body.minStock())
+                && (body.unitSize() == null || (Float.isFinite(body.unitSize()) && body.unitSize() >= 0))
+                && (omitted(body.nextShipment()) || optionalTime(body.nextShipment()) != null)
+                && (omitted(body.shelfLife()) || optionalTime(body.shelfLife()) != null);
+    }
+
+    private static boolean validStock(Integer n) {
+        return n != null && n >= 0 && n <= MAX_STOCK;
+    }
+
+    /** Null for a blank date, otherwise the parsed yyyy-MM-dd[ HH:mm:ss] (null if it is not a real date). */
+    private static LocalDateTime optionalTime(String text) {
+        return omitted(text) ? null : reportTime(text.trim(), false);
     }
 
     /** Changes the stock level of an inventory item.
