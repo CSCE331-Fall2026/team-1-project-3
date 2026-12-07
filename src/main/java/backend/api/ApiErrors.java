@@ -24,6 +24,12 @@ public class ApiErrors {
                 log.warn("Rejected date input: {}", s.getMessage());
                 return ResponseEntity.badRequest().body(Map.of("error", "Invalid date or time"));
             }
+            // 23503 foreign_key_violation: an unknown category or ingredient ID; 22003 numeric_value_out_of_range:
+            // a stock change that overflows. Both are bad input, and the transaction was already rolled back.
+            if ("23503".equals(state) || "22003".equals(state)) {
+                log.warn("Rejected bad reference or number: {}", s.getMessage());
+                return ResponseEntity.badRequest().body(Map.of("error", "Unknown category or ingredient ID, or number out of range"));
+            }
             // 23505 unique_violation: addMenuItem or updateMenuItem reusing a taken ID (checkout catches its own).
             if ("23505".equals(state)) {
                 log.warn("Rejected duplicate key: {}", s.getMessage());

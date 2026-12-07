@@ -361,4 +361,34 @@ class ManagerRepositoryTest {
                 .andExpect(jsonPath("$.error").value(error));
         db.verify(DatabaseConnection::open, never());
     }
+
+    // #100: the single-purpose loaders return what the dashboard sections did.
+
+    @Test
+    void singlePurposeLoadersMatchTheDashboard() throws Exception {
+        try (Connection c = DriverManager.getConnection(URL); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO receipt VALUES (1, TIMESTAMP '2024-01-01 10:00:00')");
+            s.execute("INSERT INTO receipt_item VALUES (1, 1, 10, 2, 16.60), (2, 1, 20, 1, 4.40)");
+        }
+        var dashboard = repository.loadDashboard();
+        assertThat(repository.loadSales()).extracting("ID", "quantity").containsExactly(tuple(10, 2L), tuple(20, 1L));
+        assertThat(repository.loadSales()).hasSameSizeAs(dashboard.getSales());
+        assertThat(repository.loadProductsUsed()).hasSameSizeAs(dashboard.getStockGraphRecord()).hasSize(3);
+        assertThat(repository.loadRecentReceipts()).hasSize(2);
+        assertThat(repository.loadMenu()).hasSameSizeAs(dashboard.getMenu());
+        assertThat(repository.loadMenu().get(0).getIngredientIDs()).containsExactly(1, 2);
+        assertThat(repository.loadMenu().get(1).getIngredientIDs()).containsExactly(3);
+    }
+
+    /** Documents #104: usage follows the CURRENT recipe, so a recipe edit rewrites past usage. */
+    @Test
+    void productUsageUsesTheCurrentRecipeNotTheRecipeAtSale() throws Exception {
+        try (Connection c = DriverManager.getConnection(URL); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO receipt VALUES (1, TIMESTAMP '2024-01-01 10:00:00')");
+            s.execute("INSERT INTO receipt_item VALUES (1, 1, 10, 1, 8.30)");
+        }
+        assertThat(repository.loadProductsUsed()).extracting("ID").containsExactlyInAnyOrder(1, 2);
+        update(10, 10, List.of(3));
+        assertThat(repository.loadProductsUsed()).extracting("ID").containsExactly(3);
+    }
 }

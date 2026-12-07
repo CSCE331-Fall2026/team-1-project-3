@@ -88,6 +88,12 @@ const stockColor = ({ stock, minStock }) =>
 function StockTab() {
   const { data: items, loading, error, reload } = useApi("/kitchen/stock");
 
+  // Same polling as the orders tab: stock changes at checkout; skipped while the browser tab is hidden.
+  useEffect(() => {
+    const id = setInterval(() => !document.hidden && reload(), POLL_MS);
+    return () => clearInterval(id);
+  }, [reload]);
+
   return (
     <>
       <LoadBar loading={loading} error={error} hasData={items !== null} reload={reload} />

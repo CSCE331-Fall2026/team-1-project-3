@@ -18,6 +18,27 @@
 - Duplicate-order protection is in server memory only (last 1000 keys): a restart, an
   evicted key or a second instance forgets it. No database migration.
 
+### Manager API and queries (#100, #101)
+- Manager writes: 400 for invalid input (missing fields, non-positive IDs, unknown
+  category or ingredient, stock below zero, number out of range, fractional numbers such
+  as `1.5` or `2.0` for integer fields, app-wide via
+  `spring.jackson.deserialization.accept-float-as-int=false`), 404 for a missing menu or
+  inventory item, 409 for an ID already taken. Body `{"error": ...}`. No write answers
+  200/201 with `false` any more.
+- Manager read endpoints (`menu`, `stock`, `sales`, `stock-usage`, `receipts`) each run
+  only their own query; the menu loads recipes in one query instead of one per item.
+  Response shapes are unchanged.
+- The kitchen Stock tab polls `GET /api/kitchen/stock` every 10 s, like the Orders tab.
+
+### Database (documentation only, no schema change)
+- `receipt.status` (`order_status` enum `PENDING`/`COMPLETED`, default `PENDING`) and
+  its partial index `idx_receipt_pending` are part of `DesignSql.sql`. A database built
+  before that needs `src/sql-scripts/sql/AddReceiptStatus.sql` (run once; existing
+  receipts become `COMPLETED`). Never run `DesignSql.sql` on a populated database.
+- Known limitation, not fixed (#104): stock-usage reports join past sales to the current
+  `ingredient_list`, so editing a recipe changes what past sales appear to have used.
+  No per-sale recipe snapshot exists and old sales cannot be reconstructed.
+
 
 ## 2026-11-04: Database
 - Reset the `receipt` and `receipt_item` ID sequences to the current max IDs
