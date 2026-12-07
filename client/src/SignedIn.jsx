@@ -10,13 +10,16 @@ export default function SignedIn({ user, allowedViews, onPick, onLogout, onBack 
   }
 
   return (
-    <div className="h-screen flex flex-col items-center justify-center gap-3">
-      <p>Signed in as {user.name} ({user.perms})</p>
-      <div className="grid grid-cols-2 gap-[5px] border-t border-gray-300 p-[15px] overflow-auto min-w-0">
-        {viewButtons}
-      </div>
-      <button className={`${BUTTON_TWO} font-bold`} onClick={onLogout}>LOG OUT</button>
-      <button className={`${BUTTON_TWO} font-bold`} onClick={onBack}>BACK</button>
+    <div>
+      <main className="h-screen flex flex-col items-center justify-center gap-3">
+          <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Welcome</h1>
+          <p>Signed in as {user.name} ({user.perms})</p>
+          <div className="grid grid-cols-2 gap-[5px] border-t border-gray-300 p-[15px] overflow-auto min-w-0">
+            {viewButtons}
+          </div>
+          <button className={`${BUTTON_TWO} font-bold`} onClick={onLogout}>LOG OUT</button>
+          <button className={`${BUTTON_TWO} font-bold`} onClick={onBack}>BACK</button>
+      </main>
     </div>
   );
 }
