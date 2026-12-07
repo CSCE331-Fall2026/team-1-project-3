@@ -270,6 +270,23 @@ class ApiPermissionsTest {
                 .andExpect(jsonPath("$.outcome").value("FAILURE"));
     }
 
+    // Staff checkout roles through the real security chain; an empty cart is 400 once authorized,
+    // so an authorized request is told apart from a refused one without writing anything
+    @Test
+    void staffCheckoutNeedsACashierOrManagerToken() throws Exception {
+        String staffOrder = "{\"locationId\":1,\"staff\":true,\"lines\":[]}";
+        mvc.perform(json(post("/api/checkout"), staffOrder)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.outcome").value("FAILURE"));
+        mvc.perform(bearer(json(post("/api/checkout"), staffOrder), tokenFor("Kitchen")))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.outcome").value("FAILURE"));
+        mvc.perform(bearer(json(post("/api/checkout"), staffOrder), tokenFor("Cashier")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(bearer(json(post("/api/checkout"), staffOrder), tokenFor("Manager")))
+                .andExpect(status().isBadRequest());
+        // anonymous kiosk ordering is still public (refused only for the empty cart)
+        mvc.perform(json(post("/api/checkout"), "{\"locationId\":1,\"lines\":[]}")).andExpect(status().isBadRequest());
+    }
+
     @Test
     void cashierCanStillUseTheCustomerEndpoints() throws Exception {
         mvc.perform(bearer(get("/api/menu"), tokenFor("Cashier"))).andExpect(status().isOk());

@@ -13,13 +13,11 @@ import backend.api.KitchenApi;
 import backend.database.CashierRepository.CheckoutOutcome;
 import backend.models.KitchenOrderRecord;
 import com.zaxxer.hikari.HikariDataSource;
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
-import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -183,23 +181,14 @@ class KitchenOrdersTest {
         mvc.perform(post("/api/kitchen/orders/abc/complete")).andExpect(status().isBadRequest());
     }
 
-    /** One cart line per item with a positive quantity, priced at the seeded list price. */
+    /** One single-item cart line per item with a positive quantity, priced by the server. */
     private static CheckoutOutcome checkout(int chicken, int noodles) {
-        TreeMap<Integer, Integer> cart = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> prices = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> totals = new TreeMap<>();
-        add(cart, prices, totals, 10, chicken, new BigDecimal("5.00"));
-        add(cart, prices, totals, 20, noodles, new BigDecimal("4.00"));
-        return new CashierRepository().checkout(1, 1, cart, prices, totals);
-    }
-
-    private static void add(TreeMap<Integer, Integer> cart, TreeMap<Integer, BigDecimal> prices,
-            TreeMap<Integer, BigDecimal> totals, int itemId, int quantity, BigDecimal price) {
-        if (quantity < 1)
-            return;
-        cart.put(itemId, quantity);
-        prices.put(itemId, price);
-        totals.put(itemId, price.multiply(BigDecimal.valueOf(quantity)));
+        List<CashierRepository.CartLine> lines = new java.util.ArrayList<>();
+        if (chicken > 0)
+            lines.add(new CashierRepository.CartLine(null, chicken, List.of(10), null));
+        if (noodles > 0)
+            lines.add(new CashierRepository.CartLine(null, noodles, List.of(20), null));
+        return new CashierRepository().checkout(1, 1, lines);
     }
 
     private static int stock(Connection c, int inventoryId) throws SQLException {

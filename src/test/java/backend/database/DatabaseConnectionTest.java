@@ -9,14 +9,12 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import backend.database.CashierRepository.CheckoutOutcome;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
-import java.util.TreeMap;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -162,13 +160,8 @@ class DatabaseConnectionTest {
     }
 
     private static CheckoutOutcome checkout(int quantity) {
-        TreeMap<Integer, Integer> cart = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> prices = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> totals = new TreeMap<>();
-        cart.put(10, quantity);
-        prices.put(10, new BigDecimal("5.00"));
-        totals.put(10, new BigDecimal("5.00").multiply(BigDecimal.valueOf(quantity)));
-        return new CashierRepository().checkout(1, 1, cart, prices, totals);
+        return new CashierRepository().checkout(1, 1,
+                java.util.List.of(new CashierRepository.CartLine(null, quantity, java.util.List.of(10), null)));
     }
 
     private static int backendPid(Connection c) throws SQLException {
