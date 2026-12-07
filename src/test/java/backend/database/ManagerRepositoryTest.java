@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,8 +25,12 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.MockedStatic;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
@@ -231,5 +236,159 @@ class ManagerRepositoryTest {
         mvc.perform(get("/api/manager/menu/10/ingredients"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ingredientIds.length()").value(2));
+    }
+
+    /* ---- Date ranges on /sales and /stock-usage ---- */
+
+    /**
+     * Item 10 (Chicken + Sauce) sold 1, 2, 4 and 8 times just before, at the start of, at the very end of, and just
+     * after 2024-02-28..2024-02-29, so each sum shows exactly which receipts a range picked up.
+     *
+     * @throws SQLException if the inserts fail
+     */
+    private static void insertLeapDaySales() throws SQLException {
+        try (Connection c = DriverManager.getConnection(URL); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO receipt VALUES (1, TIMESTAMP '2024-02-27 23:59:59.999999'), "
+                    + "(2, TIMESTAMP '2024-02-28 00:00:00'), (3, TIMESTAMP '2024-02-29 23:59:59.999999'), "
+                    + "(4, TIMESTAMP '2024-03-01 00:00:00')");
+            s.execute("INSERT INTO receipt_item VALUES (1, 1, 10, 1, 8.30), (2, 2, 10, 2, 8.30), "
+                    + "(3, 3, 10, 4, 8.30), (4, 4, 10, 8, 8.30)");
+        }
+    }
+
+    private ResultActions report(String endpoint, String start, String end) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/manager/" + endpoint);
+        if (start != null) request.param("start", start);
+        if (end != null) request.param("end", end);
+        return mvc.perform(request);
+    }
+
+    /** Asserts both charts report item 10 / its two ingredients with the given quantity. */
+    private void assertBothReports(String start, String end, int quantity) throws Exception {
+        report("sales", start, end).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].label").value("#10-Orange Chicken"))
+                .andExpect(jsonPath("$[0].value").value(quantity));
+        report("stock-usage", start, end).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[?(@.label == '#1-Chicken')].value").value(quantity))
+                .andExpect(jsonPath("$[?(@.label == '#2-Sauce')].value").value(quantity));
+    }
+
+    @Test
+    void clientRangeIncludesEveryReceiptOnBothBoundaryDays() throws Exception {
+        insertLeapDaySales();
+        assertBothReports("2024-02-28 00:00:00", "2024-02-29 23:59:59", 2 + 4); // what Manager.jsx sends
+    }
+
+    @Test
+    void dateOnlyRangeIncludesBothBoundaryDays() throws Exception {
+        insertLeapDaySales();
+        assertBothReports("2024-02-28", "2024-02-29", 2 + 4);
+    }
+
+    @Test
+    void sameDayRangeCoversThatWholeDay() throws Exception {
+        insertLeapDaySales();
+        assertBothReports("2024-02-29", "2024-02-29", 4);
+        assertBothReports("2024-02-28 00:00:00", "2024-02-28 23:59:59", 2);
+    }
+
+    @Test
+    void partialDayTimestampsKeepTheirTimeWindow() throws Exception {
+        insertLeapDaySales();
+        assertBothReports("2024-02-29 12:00:00", "2024-02-29 23:59:59", 4);
+        assertBothReports("2024-02-28 00:00:00", "2024-02-28 00:00:00", 2); // one-second range
+        assertBothReports("2024-02-27 23:59:59", "2024-02-27 23:59:59", 1); // end second covers .999999
+        assertBothReports("2024-02-29 12:00:00", "2024-03-01", 4 + 8); // mixed: date-only end is the whole day
+        report("sales", "2024-02-28 00:00:01", "2024-02-29 23:59:58").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void omittedOrBlankDatesStillReportTheWholePeriod() throws Exception {
+        insertLeapDaySales();
+        assertBothReports(null, null, 1 + 2 + 4 + 8);
+        assertBothReports("", " ", 1 + 2 + 4 + 8);
+    }
+
+    @Test
+    void rangeWithNoSalesReturnsEmptyList() throws Exception {
+        insertLeapDaySales();
+        report("sales", "2025-01-01", "2025-12-31").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        report("stock-usage", "2025-01-01", "2025-12-31").andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @ParameterizedTest(name = "{0}: start={1} end={2}")
+    @CsvSource(nullValues = "NULL", value = {
+            // one date missing
+            "sales,       2024-02-28,          NULL,                Provide both start and end",
+            "stock-usage, NULL,                2024-02-29,          Provide both start and end",
+            "sales,       '  ',                2024-02-29,          Provide both start and end",
+            "stock-usage, 2024-02-28,          '',                  Provide both start and end",
+            // formats Postgres would have accepted or guessed at
+            "sales,       now,                 2024-02-29,          Invalid date",
+            "stock-usage, yesterday,           today,               Invalid date",
+            "sales,       2024/02/28,          2024/02/29,          Invalid date",
+            "stock-usage, 02-28-2024,          02-29-2024,          Invalid date",
+            "sales,       2024-2-28,           2024-02-29,          Invalid date",
+            "stock-usage, 2024-02-28T00:00:00, 2024-02-29T23:59:59, Invalid date",
+            "sales,       2024-02-28 00:00,    2024-02-29 23:59,    Invalid date",
+            "stock-usage, 2024-02-28,          2024-02-29 12,       Invalid date",
+            "sales,       12024-02-28,         12024-02-29,         Invalid date",
+            "stock-usage, abc,                 xyz,                 Invalid date",
+            "sales,       2024-02-28;DROP,     2024-02-29,          Invalid date",
+            // well-formed but not real dates or times
+            "stock-usage, 2023-02-29,          2023-03-01,          Invalid date",
+            "sales,       2024-02-28,          2024-02-30,          Invalid date",
+            "stock-usage, 2024-04-31,          2024-05-01,          Invalid date",
+            "sales,       2024-13-01,          2024-13-02,          Invalid date",
+            "stock-usage, 2024-00-10,          2024-01-10,          Invalid date",
+            "sales,       2024-02-28 24:00:00, 2024-02-29 23:59:59, Invalid date",
+            "stock-usage, 2024-02-28 00:00:00, 2024-02-29 23:60:00, Invalid date",
+            // reversed
+            "sales,       2024-02-29,          2024-02-28,          Start must not be after end",
+            "stock-usage, 2024-03-01 00:00:00, 2024-02-29 23:59:59, Start must not be after end",
+            "sales,       2024-02-28 14:00:00, 2024-02-28 10:00:00, Start must not be after end",
+            "stock-usage, 2024-02-28 00:00:01, 2024-02-28 00:00:00, Start must not be after end",
+            "sales,       2024-02-29,          2024-02-28 23:59:59, Start must not be after end",
+    })
+    void invalidRangesReturn400WithoutQueryingTheDatabase(String endpoint, String start, String end, String error)
+            throws Exception {
+        report(endpoint, start, end).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(error));
+        db.verify(DatabaseConnection::open, never());
+    }
+
+    // #100: the single-purpose loaders return what the dashboard sections did.
+
+    @Test
+    void singlePurposeLoadersMatchTheDashboard() throws Exception {
+        try (Connection c = DriverManager.getConnection(URL); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO receipt VALUES (1, TIMESTAMP '2024-01-01 10:00:00')");
+            s.execute("INSERT INTO receipt_item VALUES (1, 1, 10, 2, 16.60), (2, 1, 20, 1, 4.40)");
+        }
+        var dashboard = repository.loadDashboard();
+        assertThat(repository.loadSales()).extracting("ID", "quantity").containsExactly(tuple(10, 2L), tuple(20, 1L));
+        assertThat(repository.loadSales()).hasSameSizeAs(dashboard.getSales());
+        assertThat(repository.loadProductsUsed()).hasSameSizeAs(dashboard.getStockGraphRecord()).hasSize(3);
+        assertThat(repository.loadRecentReceipts()).hasSize(2);
+        assertThat(repository.loadMenu()).hasSameSizeAs(dashboard.getMenu());
+        assertThat(repository.loadMenu().get(0).getIngredientIDs()).containsExactly(1, 2);
+        assertThat(repository.loadMenu().get(1).getIngredientIDs()).containsExactly(3);
+    }
+
+    /** Documents #104: usage follows the CURRENT recipe, so a recipe edit rewrites past usage. */
+    @Test
+    void productUsageUsesTheCurrentRecipeNotTheRecipeAtSale() throws Exception {
+        try (Connection c = DriverManager.getConnection(URL); Statement s = c.createStatement()) {
+            s.execute("INSERT INTO receipt VALUES (1, TIMESTAMP '2024-01-01 10:00:00')");
+            s.execute("INSERT INTO receipt_item VALUES (1, 1, 10, 1, 8.30)");
+        }
+        assertThat(repository.loadProductsUsed()).extracting("ID").containsExactlyInAnyOrder(1, 2);
+        update(10, 10, List.of(3));
+        assertThat(repository.loadProductsUsed()).extracting("ID").containsExactly(3);
     }
 }

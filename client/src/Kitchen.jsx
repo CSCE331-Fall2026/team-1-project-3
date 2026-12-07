@@ -1,6 +1,8 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { api } from "./lib.js";
 import { Notice } from "./ui.jsx";
+import pandaImg from "./resources/PandaExpress.png";
+import LoginIcon from "./resources/login_icon.svg?react";
 
 const TOOLBAR = "flex gap-3 items-center px-3.5 py-2";
 const ROW = "flex gap-2.5 items-center px-2.5 py-[5px] border-b border-[#ddd]";
@@ -85,6 +87,12 @@ const stockColor = ({ stock, minStock }) =>
 
 function StockTab() {
   const { data: items, loading, error, reload } = useApi("/kitchen/stock");
+
+  // Same polling as the orders tab: stock changes at checkout; skipped while the browser tab is hidden.
+  useEffect(() => {
+    const id = setInterval(() => !document.hidden && reload(), POLL_MS);
+    return () => clearInterval(id);
+  }, [reload]);
 
   return (
     <>
@@ -221,11 +229,19 @@ export default function Kitchen({ onChangeView }) {
 
   return (
     <div className="h-screen flex flex-col">
-      <div className={TOOLBAR}><button onClick={onChangeView}>Change View</button></div>
       <nav className="flex bg-brand" role="tablist">
+        <div className="p-3">
+          <img alt="Panda Express Logo" className="size-14"src={pandaImg}/>
+        </div>
         {tabs.map(([name], i) => (
           <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px] font-bold text-[#d89490] hover:text-white aria-selected:text-white aria-selected:shadow-[inset_0_-3px_#fff]" key={name} role="tab" aria-selected={tab === i} onClick={() => setTab(i)}>{name}</button>
         ))}
+        <div className="ml-auto p-3">
+          <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px] 
+          font-bold text-[#d89490] hover:text-white aria-selected:text-white" onClick={onChangeView}>
+            <LoginIcon alt="Login" className="size-10" fill="currentColor"/>
+          </button> 
+        </div>
       </nav>
       {/* key remounts the tab, so each tab loads fresh data when opened, like the original */}
       <main className="flex-1 overflow-auto p-3.5" key={tab}>{tabs[tab][1]}</main>

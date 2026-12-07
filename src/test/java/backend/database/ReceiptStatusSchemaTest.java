@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import backend.database.CashierRepository.CheckoutOutcome;
 import com.zaxxer.hikari.HikariDataSource;
-import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -15,7 +14,6 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.util.TreeMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -85,20 +83,15 @@ class ReceiptStatusSchemaTest {
     private static void seed(Statement s) throws SQLException {
         s.execute("INSERT INTO location VALUES (1, 'Test', 'College Station', 'TX')");
         s.execute("INSERT INTO category VALUES (1, 'Main', NULL)");
-        s.execute("INSERT INTO app_user VALUES (1, 'cashier', 'x', 'Cashier')");
+        s.execute("INSERT INTO app_user VALUES (1, 'cashier', 'cashier', 'x', 'Cashier')");
         s.execute("INSERT INTO item (item_id, category_id, price, name) VALUES (10, 1, 5.00, 'Orange Chicken')");
         s.execute("INSERT INTO inventory (inventory_id, name, stock) VALUES (100, 'chicken', 10)");
         s.execute("INSERT INTO ingredient_list VALUES (10, 100)");
     }
 
     private static CheckoutOutcome checkout(CashierRepository repository) {
-        TreeMap<Integer, Integer> cart = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> prices = new TreeMap<>();
-        TreeMap<Integer, BigDecimal> totals = new TreeMap<>();
-        cart.put(10, 1);
-        prices.put(10, new BigDecimal("5.00"));
-        totals.put(10, new BigDecimal("5.00"));
-        return repository.checkout(1, 1, cart, prices, totals);
+        return repository.checkout(1, 1,
+                java.util.List.of(new CashierRepository.CartLine(null, 1, java.util.List.of(10), 500L)));
     }
 
     /** Runs a whole script on its own connection; closing it rolls back a transaction a failed script left open. */

@@ -25,32 +25,38 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import backend.models.InventoryRecord;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Replaces the database work done by ManagerController and the two list cells. */
 @RestController
 @RequestMapping("/api/manager")
 public class ManagerApi {
     private static final int MAX_STOCK = 99_999_999;
+    private static final Pattern REPORT_DATE = Pattern.compile("(\\d{4}-\\d{2}-\\d{2})(?: (\\d{2}:\\d{2}:\\d{2}))?");
     private final ManagerRepository repository = new ManagerRepository();
 
     /* ---- Menu items ---- */
 
     @GetMapping("/menu")
     public List<ManagerMenuItem> menu() throws Exception {
-        return repository.loadDashboard().getMenu().stream().map(ManagerMenuItem::of).toList();
+        return repository.loadMenu().stream().map(ManagerMenuItem::of).toList();
     }
 
     @PostMapping("/menu")
     public ResponseEntity<?> addMenuItem(@RequestBody NewMenuItem body) throws Exception {
-        if (body.itemId() == null || body.categoryId() == null || !Money.valid(body.priceCents())
-                || body.name() == null || body.name().isBlank())
-            return invalid("Invalid menu item");
+        if (!validMenuItem(body)) return invalid("Invalid menu item");
         boolean added = repository.addMenuItem(body.itemId(), body.categoryId(), orEmpty(body.nutrition()),
-                Money.fromCents(body.priceCents()), orEmpty(body.unitSize()), body.name(), body.ingredientIds());
+                Money.fromCents(body.priceCents()), orEmpty(body.unitSize()), body.name(), distinct(body.ingredientIds()));
+        if (!added) return invalid("The menu item was not added");
 
-        return ResponseEntity.status(201).body(Map.of("added", added));
+        return ResponseEntity.status(201).body(Map.of("added", true));
     }
 
     @GetMapping("/inventory")
@@ -67,9 +73,7 @@ public class ManagerApi {
 
     @PutMapping("/menu/{itemId}")
     public ResponseEntity<?> updateMenuItem(@PathVariable int itemId, @RequestBody NewMenuItem body) throws Exception {
-        if (body.itemId() == null || body.categoryId() == null || !Money.valid(body.priceCents())
-                || body.name() == null || body.name().isBlank())
-            return invalid("Invalid menu item");
+        if (!validMenuItem(body)) return invalid("Invalid menu item");
 
         boolean updated = repository.updateMenuItem(
             itemId,
@@ -79,36 +83,40 @@ public class ManagerApi {
             Money.fromCents(body.priceCents()),
             orEmpty(body.unitSize()),
             body.name(),
-            body.ingredientIds()
+            distinct(body.ingredientIds())
         );
+        if (!updated) return notFound("Menu item not found");
 
-        return ResponseEntity.ok(Map.of("updated", updated));
+        return ResponseEntity.ok(Map.of("updated", true));
     }
 
     @PatchMapping("/menu/{id}/price")
     public ResponseEntity<?> changePrice(@PathVariable int id, @RequestBody PriceChange body) throws Exception {
         if (!Money.valid(body.priceCents())) return invalid("Invalid price");
         Double price = repository.updatePrice(id, Money.fromCents(body.priceCents()));
-        if (price == null) return ResponseEntity.status(404).body(Map.of("error", "Item not found"));
+        if (price == null) return notFound("Menu item not found");
         return ResponseEntity.ok(Map.of("priceCents", Math.round(price * 100)));
     }
 
     @DeleteMapping("/menu/{id}")
-    public Map<String, Boolean> removeMenuItem(@PathVariable int id) throws Exception {
-        return Map.of("removed", repository.removeMenuItem(id));
+    public ResponseEntity<?> removeMenuItem(@PathVariable int id) throws Exception {
+        if (!repository.removeMenuItem(id)) return notFound("Menu item not found or already removed");
+        return ResponseEntity.ok(Map.of("removed", true));
     }
 
     /* ---- Ingredient stock ---- */
 
     @GetMapping("/stock")
     public List<Stock> stock() throws Exception {
-        return repository.loadDashboard().getStock().stream().map(Stock::of).toList();
+        return repository.loadStock().stream().map(Stock::of).toList();
     }
 
     @PatchMapping("/stock/{id}")
     public ResponseEntity<?> changeStock(@PathVariable int id, @RequestBody StockChange body) throws Exception {
         if (body.delta() == null || Math.abs((long) body.delta()) > MAX_STOCK) return invalid("Invalid stock change");
         StockUpdateResult result = repository.updateStock(id, body.delta());
+        if (result.isMissing()) return notFound("Inventory item not found");
+        if (!result.isUpdated()) return invalid("Stock cannot go below zero (current stock: " + result.getStock() + ")");
         return ResponseEntity.ok(new StockResult(result.getStock(), result.isUpdated(), result.isMissing()));
     }
 
@@ -117,11 +125,8 @@ public class ManagerApi {
     @GetMapping("/sales")
     public ResponseEntity<?> sales(@RequestParam(required = false) String start,
             @RequestParam(required = false) String end) throws Exception {
-        boolean hasStart = start != null && !start.isBlank();
-        boolean hasEnd = end != null && !end.isBlank();
-        if (hasStart != hasEnd) return invalid("Provide both start and end");
-        if (hasStart) return ResponseEntity.ok(points(repository.loadSalesGraph(start.trim(), end.trim())));
-        List<Point> whole = repository.loadDashboard().getSales().stream()
+        if (!omitted(start) || !omitted(end)) return dateRangeReport(start, end, repository::loadSalesGraph);
+        List<Point> whole = repository.loadSales().stream()
                 .map(s -> new Point("#" + s.getID() + "-" + s.getName(), s.getQuantity()))
                 .toList();
         return ResponseEntity.ok(whole);
@@ -130,11 +135,8 @@ public class ManagerApi {
     @GetMapping("/stock-usage")
     public ResponseEntity<?> stockUsage(@RequestParam(required = false) String start,
             @RequestParam(required = false) String end) throws Exception {
-        boolean hasStart = start != null && !start.isBlank();
-        boolean hasEnd = end != null && !end.isBlank();
-        if (hasStart != hasEnd) return invalid("Provide both start and end");
-        if (hasStart) return ResponseEntity.ok(points(repository.loadStockGraph(start.trim(), end.trim())));
-        List<Point> whole = repository.loadDashboard().getStockGraphRecord().stream()
+        if (!omitted(start) || !omitted(end)) return dateRangeReport(start, end, repository::loadStockGraph);
+        List<Point> whole = repository.loadProductsUsed().stream()
                 .map(s -> new Point("#" + s.getID() + "-" + s.getName(), s.getQuantity()))
                 .toList();
         return ResponseEntity.ok(whole);
@@ -144,7 +146,7 @@ public class ManagerApi {
 
     @GetMapping("/receipts")
     public List<Receipt> receipts() throws Exception {
-        return repository.loadDashboard().getReceipts().stream().map(Receipt::of).toList();
+        return repository.loadRecentReceipts().stream().map(Receipt::of).toList();
     }
 
     @GetMapping("/x-report")
@@ -154,8 +156,64 @@ public class ManagerApi {
 
     /* ---- helpers ---- */
 
+    /** A chart query over [start, endExclusive). */
+    private interface DateRangeQuery {
+        List<GraphPoint> load(LocalDateTime start, LocalDateTime endExclusive) throws Exception;
+    }
+
+    /** Validates the range before any database work, then runs the query. */
+    private static ResponseEntity<?> dateRangeReport(String start, String end, DateRangeQuery query)
+            throws Exception {
+        if (omitted(start) || omitted(end)) return invalid("Provide both start and end");
+        LocalDateTime from = reportTime(start.trim(), false);
+        LocalDateTime until = reportTime(end.trim(), true);
+        if (from == null || until == null) return invalid("Invalid date");
+        if (!from.isBefore(until)) return invalid("Start must not be after end");
+        return ResponseEntity.ok(points(query.load(from, until)));
+    }
+
+    /**
+     * Parses yyyy-MM-dd or yyyy-MM-dd HH:mm:ss (the client sends 00:00:00 and 23:59:59). An end covers the whole
+     * day or second it names, so 23:59:59 still includes receipts stored at 23:59:59.5.
+     *
+     * @param end true to return the exclusive bound just past the named day or second
+     * @return the bound, or null if the text is not a real date and time in that format
+     */
+    private static LocalDateTime reportTime(String text, boolean end) {
+        Matcher m = REPORT_DATE.matcher(text);
+        if (!m.matches()) return null;
+        try {
+            LocalDate day = LocalDate.parse(m.group(1)); // ISO parsing is strict: rejects 2023-02-29, 2024-04-31
+            if (m.group(2) == null) return end ? day.plusDays(1).atStartOfDay() : day.atStartOfDay();
+            LocalDateTime time = day.atTime(LocalTime.parse(m.group(2)));
+            return end ? time.plusSeconds(1) : time;
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static boolean omitted(String s) {
+        return s == null || s.isBlank();
+    }
+
     private static List<Point> points(List<GraphPoint> graph) {
         return graph.stream().map(p -> new Point(p.label, p.value)).toList();
+    }
+
+    /** True when every required field is present and the ids are positive; ingredient IDs may not contain nulls. */
+    private static boolean validMenuItem(NewMenuItem body) {
+        return body.itemId() != null && body.itemId() > 0 && body.categoryId() != null && body.categoryId() > 0
+                && Money.valid(body.priceCents()) && body.name() != null && !body.name().isBlank()
+                && (body.ingredientIds() == null || !body.ingredientIds().contains(null));
+    }
+
+    /** Drops repeated ingredient IDs so a double-click in the picker is not reported as a duplicate key. */
+    private static List<Integer> distinct(List<Integer> ids) {
+        return ids == null ? null : ids.stream().distinct().toList();
+    }
+
+    private static ResponseEntity<Map<String, String>> notFound(String message) {
+        return ResponseEntity.status(404).body(Map.of("error", message));
     }
 
     private static String orEmpty(String s) {

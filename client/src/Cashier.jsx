@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   api, CATEGORY, MEAL_SIZES, money,
-  singleLine, mealLine, lineTotal, describeLine, flattenCart,
+  singleLine, mealLine, lineTotal, describeLine, checkoutLines, checkoutKey, checkoutResult,
 } from "./lib.js";
+import { startLogin } from "./auth.js";
 import { Notice } from "./ui.jsx";
+import LoginIcon from './resources/login_icon.svg?react';
+import pandaImg from './resources/PandaExpress.png';
 
 const LOCATION_ID = 1;
 
@@ -100,22 +103,34 @@ export default function Cashier({ onChangeView }) {
         "Do not retry. Verify the receipt with a manager before submitting another order.");
       setCheckoutState("uncertain"); // stays locked, like the original
     };
+    // #58/#96/#97: status-aware outcome, same key on retry, and staff orders need a live login
+    let result;
     try {
       const { outcome } = await api("/checkout", {
         method: "POST",
+        auth: true,
         // AI generated, fixes from Pablo's review on PR #69, the server gets the user from the login token now
-        body: { locationId: LOCATION_ID, items: flattenCart(cartLines) },
+        body: {
+          locationId: LOCATION_ID,
+          checkoutKey: checkoutKey(cartLines),
+          staff: true,
+          lines: checkoutLines(cartLines),
+        },
       });
-      if (outcome === "UNCERTAIN") return uncertain();
-      if (outcome === "SUCCESS") {
-        setCartLines([]);
-        say("Order Complete", null, "Order recorded successfully.");
-      } else {
-        say("Checkout Failed", "The order was not recorded.", "Please verify inventory and try again.");
-      }
+      result = checkoutResult(outcome);
     } catch (err) {
-      // No HTTP response at all (dropped connection): the order may or may not have been saved.
-      if (!err.status) return uncertain();
+      result = checkoutResult(null, err);
+    }
+    if (result === "UNCERTAIN") return uncertain();
+    if (result === "SUCCESS") {
+      setCartLines([]);
+      say("Order Complete", null, "Order recorded successfully.");
+    } else if (result === "SESSION") {
+      // the redirect drops the cart, but nothing was recorded, so the order can be rung up again after login
+      window.alert("Your login expired, so the order was NOT recorded. Log in again, then ring it up again.");
+      startLogin();
+      return;
+    } else {
       say("Checkout Failed", "The order was not recorded.", "Please verify inventory and try again.");
     }
     setCheckoutState("idle");
@@ -133,8 +148,18 @@ export default function Cashier({ onChangeView }) {
   );
 
   return (
-    <div className="flex flex-col items-center gap-2 h-screen p-2 [&_button]:text-[20px] [&_button]:min-h-[30px]">
-      <button onClick={onChangeView}>Change View</button>
+    <div className="flex flex-col items-center gap-2 h-screen [&_button]:text-[20px] [&_button]:min-h-[30px]">
+      <nav className="flex w-full bg-brand" role="tablist">
+        <div className="p-3">
+          <img alt="Panda Express Logo" className="size-14"src={pandaImg}/>
+        </div>
+        <div className="ml-auto p-3">
+          <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px] 
+            font-bold text-[#d89490] hover:text-white aria-selected:text-white" onClick={onChangeView}>
+            <LoginIcon alt="Login" className="size-10" fill="currentColor"/>
+          </button> 
+        </div>
+      </nav>
 
       <div className="grid grid-cols-[repeat(4,1fr)_300px] w-full flex-1 min-h-0">
         <section className={COL}>

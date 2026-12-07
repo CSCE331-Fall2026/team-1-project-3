@@ -1,12 +1,14 @@
 import { useRef, useEffect, useMemo, useState } from "react";
 import {
   api, CATEGORY, MEAL_SIZES, money,
-  singleLine, mealLine, lineTotal, describeLine, flattenCart
+  singleLine, mealLine, lineTotal, describeLine, checkoutLines, checkoutKey, checkoutResult,
 } from "./lib.js";
 import { Notice } from "./ui.jsx";
 import BowlImg from './resources/Bowl.avif';
 import PlateImg from './resources/Plate.avif';
 import BiggerPlateImg from './resources/BiggerPlate.avif';
+import LoginIcon from './resources/login_icon.svg?react';
+import pandaImg from './resources/PandaExpress.png';
 
 const images = import.meta.glob("/src/resources/*", {
   eager: true,
@@ -21,7 +23,7 @@ const GRID_TITLE = "p-2.5 text-[22px] text-center font-bold w-full";
 const MEAL_GRID_TITLE = "p-2.5 text-[22px] text-center font-bold w-full flex items-center justify-between";
 const COL = "flex flex-col gap-[5px] border border-gray-300 p-[15px] overflow-auto min-w-0";
 const BUTTON_TWO = "bg-brand px-4 py-2 text-white hover:bg-brand2 border-none";
-const MENU_TILE = "border-1 shadow-lg border-gray-200 flex flex-col items-center gap-2 rounded-[10px] hover:border-brand hover:shadow-none";
+const MENU_TILE = "border-1 shadow-lg border-gray-200 flex flex-col items-center gap-2 rounded-[10px] hover:border-brand hover:shadow-none px-5 py-3";
 const SELECTED = "border-2 border-brand flex flex-col items-center rounded-[10px]";
 const RECOMMENDED = "border-2 border-yellow-500 flex flex-col items-center rounded-[10px] hover:border-yellow-300";
 const DISABLED = "text-gray-500 border-gray-500 bg-gray-200 flex flex-col items-center rounded-[10px]"
@@ -167,22 +169,27 @@ export default function Customer({ onChangeView }) {
         "Do not retry. Verify the receipt with a manager before submitting another order.");
       setCheckoutState("uncertain"); // stays locked, like the original
     };
+    // #58/#96/#97: status-aware outcome, same key on retry, and staff orders need a live login
+    let result;
     try {
       const { outcome } = await api("/checkout", {
         method: "POST",
         // AI generated, fixes from Pablo's review on PR #69, kiosk orders dont send a user anymore
-        body: { locationId: LOCATION_ID, items: flattenCart(cartLines) },
+        body: {
+          locationId: LOCATION_ID,
+          checkoutKey: checkoutKey(cartLines),
+          lines: checkoutLines(cartLines),
+        },
       });
-      if (outcome === "UNCERTAIN") return uncertain();
-      if (outcome === "SUCCESS") {
-        setCartLines([]);
-        say("Order Complete", null, "Order recorded successfully.");
-      } else {
-        say("Checkout Failed", "The order was not recorded.", "Please verify inventory and try again.");
-      }
+      result = checkoutResult(outcome);
     } catch (err) {
-      // No HTTP response at all (dropped connection): the order may or may not have been saved.
-      if (!err.status) return uncertain();
+      result = checkoutResult(null, err);
+    }
+    if (result === "UNCERTAIN") return uncertain();
+    if (result === "SUCCESS") {
+      setCartLines([]);
+      say("Order Complete", null, "Order recorded successfully.");
+    } else {
       say("Checkout Failed", "The order was not recorded.", "Please verify inventory and try again.");
     }
     setCheckoutState("idle");
@@ -214,7 +221,7 @@ export default function Customer({ onChangeView }) {
         <div key={r.itemId} className={isRecommended ? `${RECOMMENDED} relative group` : `${MENU_TILE} relative group`} onClick={() => setItemDetails(r)}>
           <button className={INFO}
           onClick={(e) => { e.stopPropagation(); setNutritionDetails(r);}}>i</button>
-          <img src={imageSrc} className="h-50 w-50 object-contain"/>
+          <img src={imageSrc} alt="" className="h-50 w-50 object-contain"/>
           <span>{r.name}</span>
           {isRecommended && (<div className="text-yellow-500 group-hover:text-yellow-300">Recommended</div>)}
         </div>);})}
@@ -234,14 +241,14 @@ export default function Customer({ onChangeView }) {
         )}
       </h3>
       <div className={GRID}>
-                {menu.filter((r) => r.categoryId === category).map((r) => {
+            {menu.filter((r) => r.categoryId === category).map((r) => {
           const imageSrc = images[`/src/resources/${r.name.replace(/\s+/g, "")}.avif`];
           return (
           <div key={r.itemId} className={`${isSelected(r) ? (SELECTED) : pendingMains.length === MEAL_SIZES[selectedSize].mains && selectedSize != "BOWL" && r.categoryId === CATEGORY.MAIN ? (DISABLED) : (MENU_TILE)} relative`} 
           onClick={() => pressMenuItem(r)}>
             <button className={INFO}
             onClick={(e) => { e.stopPropagation(); setNutritionDetails(r); }}>i</button>
-            <img src={imageSrc} className="h-50 w-50 object-contain"/>
+            <img src={imageSrc} alt="" className="h-50 w-50 object-contain"/>
             <span>{r.name}</span>
           </div>)})}
       </div>
@@ -270,7 +277,11 @@ export default function Customer({ onChangeView }) {
   return (
     <div className="flex h-dvh overflow-hidden [&_button]:text-[20px] [&_button]:min-h-[30px]">
  
-      <nav className="flex flex-col bg-brand" role="tablist">
+      <nav className="min-h-screen items-center justify-between py-3 flex flex-col bg-brand" role="tablist">
+        <div className="p-3">
+          <img src={pandaImg} alt="Panda Express Logo" className="size-20" />
+        </div>
+        <div className="flex flex-1 flex-col items-center gap-2">
         {tabs.map(([name], i) => (
           <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px]
           font-bold text-[#d89490] hover:text-white aria-selected:text-white"
@@ -281,7 +292,13 @@ export default function Customer({ onChangeView }) {
             {name}
           </button>
         ))}
-        <div className="p-3"> <button onClick={onChangeView}>Change View</button> </div>
+        </div>
+        <div className="p-3"> 
+          <button className="bg-transparent border-0 rounded-none px-4 py-2.5 text-[20px]
+          font-bold text-[#d89490] hover:text-white aria-selected:text-white" onClick={onChangeView}>
+            <LoginIcon alt="login" className="size-15" fill="currentColor"/>
+          </button> 
+        </div>
       </nav>
       
       
@@ -318,7 +335,7 @@ export default function Customer({ onChangeView }) {
           <div className={`${GRID} !grid-cols-3`}>
           {Object.entries(MEAL_SIZES).map(([size, { label }]) => (
             <button key={size} className={MENU_TILE} onClick={() => selectSize(size)}>
-              <img src={label === "Bowl" ? BowlImg : label === "Plate" ? PlateImg : BiggerPlateImg} className="h-50 w-50 object-contain"/>
+              <img src={label === "Bowl" ? BowlImg : label === "Plate" ? PlateImg : BiggerPlateImg} alt="" className="h-50 w-50 object-contain"/>
               <span>{label}</span>
             </button>
           ))}
@@ -362,7 +379,7 @@ export default function Customer({ onChangeView }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={() => setItemDetails(null)}>
           <div className="rounded-[10px] text-[20px] bg-white p-6 flex flex-col gap-3 relative items-center justify-center"> 
             <div className="border-b border-gray-300 py-3">{itemDetails.name}</div>
-            <img src={itemDetailsImgSrc} className="h-50 w-50 object-contain"/>
+            <img src={itemDetailsImgSrc} alt="" className="h-50 w-50 object-contain"/>
             <button className={BUTTON_TWO} onClick={() => {
               pressMenuItem(itemDetails); 
               setItemDetails(null);

@@ -1,73 +1,124 @@
 package backend.database;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import backend.database.CashierRepository.CartLine;
 
 /**
- * Checks client line totals against database prices. The client sends the flattened cart (one line per item), so
- * which items formed which meal is lost; this enforces the bounds every real cart satisfies (see client/src/lib.js
- * mealLine and flattenCart):
- * <ul>
- * <li>no line is charged more than quantity x price, or less than zero;</li>
- * <li>only mains are discounted (the meal side and singles always pay full price);</li>
- * <li>each meal has one side and at most 3 mains, at a discount of at most BIGGER_PLATE's 61.598%.</li>
- * </ul>
- * shortcut: the meal bound is a ceiling, not an exact price, so a client can still pick a bigger meal discount than
- * it ordered. Exact pricing needs the cart's meal structure in the request (a frontend change).
+ * Server-authoritative checkout pricing (#103, #41). The client sends the cart's meal structure; every price here
+ * comes from the database. A meal costs HALF_UP(list x (1 - discount)) with the discounts of MEAL_SIZES in
+ * client/src/lib.js, a single item costs its list price. Receipt rows stay one per item_id, so each meal's discount
+ * is spread over its components (see {@link #allocate}).
  */
 final class CheckoutPricing {
     static final int MAIN = 1;
     static final int SIDE = 2;
-    /** BIGGER_PLATE discount in client/src/lib.js, scaled by 1e5. */
-    static final long MAX_MEAL_DISCOUNT = 61_598;
+    static final int DRINK = 3;
+    /** Database price limit, $99,999,999.99. */
+    static final long MAX_CENTS = 9_999_999_999L;
     private static final long SCALE = 100_000;
 
-    record Line(int categoryId, long priceCents, int quantity, long totalCents) {
+    /** Mains per meal and discount scaled by 1e5, same as MEAL_SIZES in client/src/lib.js. */
+    private static final Map<String, long[]> MEAL_SIZES = Map.of(
+            "BOWL", new long[] { 1, 39_068 },
+            "PLATE", new long[] { 2, 54_839 },
+            "BIGGER_PLATE", new long[] { 3, 61_598 });
+
+    /** An item as the database prices it. */
+    record Item(int categoryId, long priceCents) {
     }
 
     private CheckoutPricing() {
     }
 
-    static boolean valid(Collection<Line> lines) {
+    /**
+     * Unit price of one meal or single item, or -1 if the composition is invalid: a single is exactly one main,
+     * side or drink; a meal is exactly its size's number of mains plus one side.
+     */
+    static long unitPrice(String size, List<Item> components) {
+        long list = 0;
+        for (Item item : components)
+            list = Math.addExact(list, item.priceCents());
+        if (size == null) {
+            int category = components.size() == 1 ? components.get(0).categoryId() : 0;
+            return category >= MAIN && category <= DRINK ? list : -1;
+        }
+        long[] meal = MEAL_SIZES.get(size);
+        if (meal == null)
+            return -1;
+        long mains = components.stream().filter(i -> i.categoryId() == MAIN).count();
+        long sides = components.stream().filter(i -> i.categoryId() == SIDE).count();
+        if (mains != meal[0] || sides != 1 || components.size() != mains + 1)
+            return -1;
+        return Math.addExact(Math.multiplyExact(list, SCALE - meal[1]), SCALE / 2) / SCALE; // HALF_UP, list >= 0
+    }
+
+    // #41: the discount is split over every component, side included, in proportion to list price
+    // (largest remainder, ties to the earlier component). A share is at most ceil(discount x price / list) <= price
+    // since discount < list, and a zero-price component never gets a cent, so no line goes negative.
+    /**
+     * Splits {@code unit} over the components so the parts sum to it exactly and none is negative (#41).
+     */
+    static long[] allocate(long unit, List<Item> components) {
+        int n = components.size();
+        long list = 0;
+        for (Item item : components)
+            list = Math.addExact(list, item.priceCents());
+        long discount = list - unit;
+        long[] parts = new long[n];
+        if (discount == 0 || list == 0) {
+            for (int i = 0; i < n; i++)
+                parts[i] = components.get(i).priceCents();
+            return parts;
+        }
+        long[] remainders = new long[n];
+        long left = discount;
+        for (int i = 0; i < n; i++) {
+            long weighted = Math.multiplyExact(discount, components.get(i).priceCents());
+            long share = weighted / list;
+            remainders[i] = weighted % list;
+            parts[i] = components.get(i).priceCents() - share;
+            left -= share;
+        }
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++)
+            order[i] = i;
+        Arrays.sort(order, (a, b) -> Long.compare(remainders[b], remainders[a])); // stable, so ties keep index order
+        for (int k = 0; k < left; k++)
+            parts[order[k]]--;
+        return parts;
+    }
+
+    /**
+     * Prices the whole cart: item_id -> {quantity, line total cents} for the receipt_item rows, or null if a line
+     * has an invalid composition, its client total differs from the server price, or a total is out of range.
+     */
+    static TreeMap<Integer, long[]> price(List<CartLine> lines, Map<Integer, Item> items) {
+        TreeMap<Integer, long[]> receipt = new TreeMap<>();
         try {
-            long sides = 0;
-            long sideList = 0;
-            long discount = 0;
-            List<Line> mains = new ArrayList<>();
-            for (Line line : lines) {
-                long list = Math.multiplyExact(line.priceCents(), (long) line.quantity());
-                if (line.quantity() < 1 || line.totalCents() < 0 || line.totalCents() > list)
-                    return false;
-                if (line.categoryId() == MAIN) {
-                    mains.add(line);
-                    discount = Math.addExact(discount, list - line.totalCents());
-                } else if (line.totalCents() != list) {
-                    return false;
-                } else if (line.categoryId() == SIDE) {
-                    sides += line.quantity();
-                    sideList = Math.addExact(sideList, list);
+            for (CartLine line : lines) {
+                List<Item> components = line.itemIds().stream().map(items::get).toList();
+                long unit = unitPrice(line.size(), components);
+                if (unit < 0 || line.quantity() < 1)
+                    return null;
+                long total = Math.multiplyExact(unit, (long) line.quantity());
+                if (total > MAX_CENTS || (line.totalCents() != null && line.totalCents() != total))
+                    return null;
+                long[] parts = allocate(unit, components);
+                for (int i = 0; i < parts.length; i++) {
+                    long[] row = receipt.computeIfAbsent(line.itemIds().get(i), id -> new long[2]);
+                    row[0] = Math.toIntExact(Math.addExact(row[0], line.quantity()));
+                    row[1] = Math.addExact(row[1], Math.multiplyExact(parts[i], (long) line.quantity()));
+                    if (row[1] > MAX_CENTS)
+                        return null;
                 }
             }
-            if (discount == 0)
-                return true;
-
-            // At most `sides` meals, so at most 3 * sides discounted mains; assume the priciest ones.
-            long slots = Math.multiplyExact(3, sides);
-            long mealList = sideList;
-            mains.sort(Comparator.comparingLong(Line::priceCents).reversed());
-            for (Line main : mains) {
-                long taken = Math.min(slots, main.quantity());
-                mealList = Math.addExact(mealList, Math.multiplyExact(taken, main.priceCents()));
-                slots -= taken;
-            }
-            // mealLine rounds each meal HALF_UP, which can add up to half a cent of discount per meal.
-            long ceiling = Math.addExact(Math.multiplyExact(mealList, MAX_MEAL_DISCOUNT),
-                    Math.multiplyExact(sides, SCALE / 2));
-            return Math.multiplyExact(discount, SCALE) <= ceiling;
         } catch (ArithmeticException overflow) {
-            return false;
+            return null;
         }
+        return receipt;
     }
 }

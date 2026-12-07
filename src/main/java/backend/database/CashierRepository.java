@@ -22,9 +22,31 @@ public final class CashierRepository {
         REJECTED
     }
 
+    /**
+     * One cart line as the client sent it: a meal ({@code size} BOWL, PLATE or BIGGER_PLATE, {@code itemIds} its
+     * mains and side) or a single item ({@code size} null, one item id). {@code totalCents} is the price the client
+     * showed for the line; null skips the comparison.
+     */
+    public record CartLine(String size, int quantity, List<Integer> itemIds, Long totalCents) {
+    }
+
+    /**
+     * SQL condition: the item's inclusive MM-DD window (active_from..active_to) contains {@code date}. A window with
+     * active_from after active_to wraps past New Year (e.g. 11-15..01-15); the schema defaults are year-round.
+     * Same rule as the seasonal check in src/sql-scripts/sql/validation.sql.
+     */
+    static String availableOn(String date) {
+        String day = "TO_CHAR(" + date + ", 'MM-DD')";
+        return "(CASE WHEN active_from <= active_to THEN " + day + " BETWEEN active_from AND active_to "
+                + "ELSE " + day + " >= active_from OR " + day + " <= active_to END)";
+    }
+
+    // CURRENT_DATE is fixed per transaction, in the session time zone that also stamps receipt_timestamp.
+    static final String AVAILABLE_TODAY = availableOn("CURRENT_DATE");
+
     public List<MenuRecord> loadMenu() throws Exception {
         final String SQL = "SELECT name, price, item_id, category_id, nutrition FROM item "
-                                + "WHERE category_id BETWEEN 1 AND 3 AND active = TRUE "
+                                + "WHERE category_id BETWEEN 1 AND 3 AND active = TRUE AND " + AVAILABLE_TODAY + " "
                                 + "ORDER BY category_id, item_id";
 
         List<MenuRecord> menu = new ArrayList<>();
@@ -101,10 +123,12 @@ public final class CashierRepository {
         return dollars.movePointRight(2).longValueExact(); // throws on fractional cents, which fails the checkout
     }
 
-    public CheckoutOutcome checkout(int locationId, Integer userId,
-            TreeMap<Integer, Integer> checkoutCart,
-            TreeMap<Integer, BigDecimal> checkoutPrices,
-            TreeMap<Integer, BigDecimal> checkoutTotals) {
+    /**
+     * Records one order atomically: prices it from the database (see {@link CheckoutPricing}), deducts inventory
+     * once, and writes one receipt_item row per item_id. REJECTED (nothing written) when a line's composition or
+     * client total is wrong; FAILURE when it was rolled back; UNCERTAIN when the commit or rollback itself failed.
+     */
+    public CheckoutOutcome checkout(int locationId, Integer userId, List<CartLine> lines) {
         Connection connection = null;
         try {
             connection = DatabaseConnection.open();
@@ -115,7 +139,7 @@ public final class CashierRepository {
                         PreparedStatement itemValidation = connection.prepareStatement(
                                 "SELECT i.active, i.price, i.category_id, COUNT(il.inventory_id) AS ingredient_count "
                                         + "FROM item i LEFT JOIN ingredient_list il ON il.item_id = i.item_id "
-                                        + "WHERE i.item_id = ? GROUP BY i.active, i.price, i.category_id");
+                                        + "WHERE i.item_id = ? AND " + AVAILABLE_TODAY + " GROUP BY i.active, i.price, i.category_id");
                         PreparedStatement ingredients = connection.prepareStatement(
                                 "SELECT inventory_id FROM ingredient_list WHERE item_id = ? ORDER BY inventory_id FOR SHARE");
                         PreparedStatement update = connection.prepareStatement(
@@ -123,28 +147,31 @@ public final class CashierRepository {
                         PreparedStatement receiptItem = connection.prepareStatement(
                                 "INSERT INTO receipt_item (receipt_id, item_id, quantity, price_at_sale) "
                                         + "SELECT ?, item_id, ?, ? FROM item "
-                                        + "WHERE item_id = ? AND active = TRUE AND price = ?")) {
-                    List<CheckoutPricing.Line> pricedLines = new ArrayList<>();
-                    for (Map.Entry<Integer, Integer> entry : checkoutCart.entrySet()) {
-                        int itemId = entry.getKey();
-                        itemValidation.setInt(1, itemId);
-                        try (ResultSet results = itemValidation.executeQuery()) {
-                            if (!results.next() || !results.getBoolean("active")
-                                    || results.getInt("ingredient_count") == 0) {
-                                throw new SQLException("Item is unavailable or has no ingredient mapping: " + itemId);
+                                        + "WHERE item_id = ? AND active = TRUE AND price = ? AND " + AVAILABLE_TODAY)) {
+                    // #103: every price comes from the database, the client only sends the meal structure
+                    TreeMap<Integer, CheckoutPricing.Item> items = new TreeMap<>();
+                    for (CartLine line : lines) {
+                        for (int itemId : line.itemIds()) {
+                            if (items.containsKey(itemId))
+                                continue;
+                            itemValidation.setInt(1, itemId);
+                            try (ResultSet results = itemValidation.executeQuery()) {
+                                if (!results.next() || !results.getBoolean("active")
+                                        || results.getInt("ingredient_count") == 0) {
+                                    throw new SQLException("Item is unavailable or has no ingredient mapping: " + itemId);
+                                }
+                                items.put(itemId, new CheckoutPricing.Item(results.getInt("category_id"),
+                                        toCents(results.getBigDecimal("price"))));
                             }
-                            if (!checkoutPrices.containsKey(itemId) || !checkoutTotals.containsKey(itemId))
-                                throw new SQLException("Price snapshot is missing for item " + itemId);
-                            // Database price, not the client's; the receipt_item insert below still requires them equal.
-                            pricedLines.add(new CheckoutPricing.Line(results.getInt("category_id"),
-                                    toCents(results.getBigDecimal("price")), entry.getValue(),
-                                    toCents(checkoutTotals.get(itemId))));
                         }
                     }
-                    if (!CheckoutPricing.valid(pricedLines)) {
+                    TreeMap<Integer, long[]> priced = CheckoutPricing.price(lines, items);
+                    if (priced == null) {
                         connection.rollback();
                         return CheckoutOutcome.REJECTED;
                     }
+                    TreeMap<Integer, Integer> checkoutCart = new TreeMap<>();
+                    priced.forEach((itemId, row) -> checkoutCart.put(itemId, (int) row[0]));
                     receipt.setInt(1, locationId);
                     // AI generated, fixes from Pablo's review on PR #69, kiosk orders have no user
                     if (userId == null) {
@@ -191,15 +218,12 @@ public final class CashierRepository {
                     }
                     for (Map.Entry<Integer, Integer> entry : checkoutCart.entrySet()) {
                         int itemId = entry.getKey();
-                        BigDecimal lineTotal = checkoutTotals.get(itemId);
-                        if (lineTotal.scale() > 2 || lineTotal.signum() < 0
-                                || lineTotal.compareTo(new BigDecimal("99999999.99")) > 0)
-                            throw new SQLException("Checkout total is outside the database price range");
+                        BigDecimal lineTotal = BigDecimal.valueOf(priced.get(itemId)[1], 2);
                         receiptItem.setInt(1, receiptId);
                         receiptItem.setInt(2, entry.getValue());
                         receiptItem.setBigDecimal(3, lineTotal);
                         receiptItem.setInt(4, itemId);
-                        receiptItem.setBigDecimal(5, checkoutPrices.get(itemId));
+                        receiptItem.setBigDecimal(5, BigDecimal.valueOf(items.get(itemId).priceCents(), 2));
                         if (receiptItem.executeUpdate() == 0)
                             throw new SQLException("Item price or availability changed: " + itemId);
                     }
@@ -207,7 +231,7 @@ public final class CashierRepository {
             } catch (Exception exception) {
                 try {
                     connection.rollback();
-                } catch (SQLException rollbackException) {
+                } catch (SQLException | RuntimeException rollbackException) {
                     return CheckoutOutcome.UNCERTAIN;
                 }
                 return CheckoutOutcome.FAILURE;
@@ -215,10 +239,11 @@ public final class CashierRepository {
             try {
                 connection.commit();
                 return CheckoutOutcome.SUCCESS;
-            } catch (SQLException commitException) {
+            } catch (SQLException | RuntimeException commitException) {
                 return CheckoutOutcome.UNCERTAIN;
             }
-        } catch (SQLException | ClassNotFoundException exception) {
+            // Only opening the connection reaches here, before anything is written, so it is a FAILURE
+        } catch (SQLException | ClassNotFoundException | RuntimeException exception) {
             return CheckoutOutcome.FAILURE;
         } finally {
             if (connection != null) {
