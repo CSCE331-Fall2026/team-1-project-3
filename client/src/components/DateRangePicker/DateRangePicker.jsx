@@ -11,17 +11,29 @@ export function DateRangePicker({ label, ...props }) {
       <Label>{label}</Label>
       <Group className="dateRangeGroup">
         <div className="dateFields">
-          <DateInput slot="start">
+          <DateInput slot="start" aria-label="Start date">
             {(segment) => (
-              <DateSegment segment={segment} />
+              <DateSegment segment={segment} 
+              aria-label={
+                segment.type === "month" ? "Start date month" :
+                segment.type === "day" ? "Start date day" :
+                segment.type === "year" ? "Start date year" :
+                undefined
+              }/>
             )}
           </DateInput>
 
           <span aria-hidden="true">-</span>
 
-          <DateInput slot="end">
+          <DateInput slot="end" aria-label="End date">
             {(segment) => (
-              <DateSegment segment={segment} />
+              <DateSegment segment={segment} 
+              aria-label={
+                segment.type === "month" ? "End date month" :
+                segment.type === "day" ? "End date day" :
+                segment.type === "year" ? "End date year" :
+                undefined
+              }/>
             )}
           </DateInput>
           
