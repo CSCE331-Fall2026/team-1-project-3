@@ -13,25 +13,30 @@ For sprint 3, our planning meeting was shorter due to Thanksgiving break, howeve
 **Blockers:** None.
 
 ## Meeting 2
- / /
-*Attendance:* 
-**Last Time:**
-**This Time:**
-**Blockers:** 
+12/5/26
+*Attendance:* Samuel, Ashley, Sharaf, Colby
+**Last Time:** Added a button to reset time period for graphs, made the manager menu items more organized, added a function to add an ingredient, added branding, styled the login page, and made sure no negative prices could be produced from the discount function.
+**This Time:** Worked on making the manager and kitchen view more accessible, adding documentation, implementing the recommended items feature for customers, merging pull requests, and testing code for any errors.
+**Blockers:** None.
 
 ## Meeting 3
- / /
-*Attendance:* 
-**Last Time:**
-**This Time:**
-**Blockers:** 
+12/6/26
+*Attendance:* Samuel, Ashley, Sharaf, Colby
+**Last Time:** Worked on accessibility, adding documentation and implementing the recommended items feature.
+**This Time:** Worked on completing the finishing touches for sprint 3, meaning generally adding documentation, polishing the ui, and adding the finishing touches to the recommended items feature.
+**Blockers:** None.
 
 ## Retrospective
- / /
-**Attendance:** 
+12/6/26
+**Attendance:** Samuel, Ashley, Sharaf, Colby
 
 **What went well?**
+We did a good job at handling version control, as well as making sure we kept tasks segregated (kept back-end and front-end tasks seperate). 
 
 **What did not go well?**
+Communication has somewhat degraded a bit as we come closer to end and all of us are getting a mix of burn out and bogged down by other classes.
+We started to have a bit of an issue properly setting the task assignments to each person as well as making branches correctly.
+We rushed some things towards the end due to procrastination.
 
 **How many story points were completed vs planned?**
+We completed 65 points out of the planned 81 points.
