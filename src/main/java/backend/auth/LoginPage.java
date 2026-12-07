@@ -2,6 +2,7 @@ package backend.auth;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -14,6 +15,13 @@ import org.springframework.web.util.HtmlUtils;
 @RestController
 public class LoginPage {
 
+    /**
+     * Handles the GET request for the login page.
+     * @param csrf the CSRF token for the login form
+     * @param error an optional error message to display on the login page
+     * @return the HTML content of the login page
+     * @throws IOException if an error occurs while reading the login page template
+     */
     @GetMapping(value = "/login", produces = MediaType.TEXT_HTML_VALUE)
     public String login(CsrfToken csrf, @RequestParam(required = false) String error) throws IOException {
         String page = new ClassPathResource("templates/login.html").getContentAsString(StandardCharsets.UTF_8);

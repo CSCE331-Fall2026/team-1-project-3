@@ -1,13 +1,15 @@
 package backend.api;
 
-import backend.api.CheckoutKeys.Attempt;
-import backend.api.CheckoutKeys.Order;
-import backend.api.Dtos.CheckoutRequest;
-import backend.api.Dtos.MenuItem;
-import backend.auth.StaffToken;
-import backend.database.CashierRepository;
-import backend.database.CashierRepository.CartLine;
-import backend.database.CashierRepository.CheckoutOutcome;
+import java.security.Principal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -18,15 +20,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.security.Principal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import backend.api.CheckoutKeys.Attempt;
+import backend.api.CheckoutKeys.Order;
+import backend.api.Dtos.CheckoutRequest;
+import backend.api.Dtos.MenuItem;
+import backend.auth.StaffToken;
+import backend.database.CashierRepository;
+import backend.database.CashierRepository.CartLine;
+import backend.database.CashierRepository.CheckoutOutcome;
 
 /** Replaces the cashier half of CashierController's database work. */
 @RestController
@@ -115,7 +116,10 @@ public class CashierApi {
         };
     }
 
-    /** The first attempt's outcome, or UNCERTAIN if it is still running after {@value #WAIT_SECONDS} seconds. */
+    /** The first attempt's outcome, or UNCERTAIN if it is still running after {@value #WAIT_SECONDS} seconds. 
+     * @param first the first attempt for a checkout key
+     * @return the checkout outcome of the first attempt, or UNCERTAIN if it is still running after {@value #WAIT_SECONDS} seconds
+    */
     private static CheckoutOutcome awaitFirst(Attempt first) {
         try {
             return first.outcome().get(WAIT_SECONDS, TimeUnit.SECONDS);
@@ -127,7 +131,10 @@ public class CashierApi {
         }
     }
 
-    /** The request's cart as repository lines, or null if any field is missing or malformed. */
+    /** The request's cart as repository lines, or null if any field is missing or malformed. 
+     * @param request the checkout request from the client
+     * @return a list of cart lines or null if any field is missing or malformed
+    */
     private static List<CartLine> cartLines(CheckoutRequest request) {
         if (request.locationId() == null || request.lines() == null || request.lines().isEmpty())
             return null;
@@ -154,7 +161,11 @@ public class CashierApi {
             .toList();
     }
 
-    /** Status plus the {"outcome": ...} body both clients read. */
+    /** Status plus the {"outcome": ...} body both clients read. 
+     * @param status the HTTP status code to return
+     * @param outcome the checkout outcome to return in the body
+     * @return a ResponseEntity containing an error message and the corresponding HTTP status code
+    */
     private static ResponseEntity<Map<String, String>> respond(HttpStatus status, CheckoutOutcome outcome) {
         return ResponseEntity.status(status).body(Map.of("outcome", outcome.name()));
     }

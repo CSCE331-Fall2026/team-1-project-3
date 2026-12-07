@@ -1,14 +1,17 @@
 package backend.auth;
 
-import backend.database.UserRepository;
-import backend.database.UserRepository.StaffAccount;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 
-// Where the login page gets users from, by the username column in app_user
+import backend.database.UserRepository;
+import backend.database.UserRepository.StaffAccount;
+
+/**
+ * Where the login page gets users from, by the username column in app_user
+ */
 @Component
 public class StaffAccounts implements UserDetailsService {
     private final UserRepository repository = new UserRepository();

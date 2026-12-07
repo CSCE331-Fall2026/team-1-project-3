@@ -1,12 +1,15 @@
 package backend.auth;
 
 import java.util.List;
+
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 import org.springframework.stereotype.Component;
 
-// Adds user id, name, and role to the access token so the api and react app know who it is
+/**
+ * Adds user id, name, and role to the access token so the api and react app know who it is
+ */
 @Component
 public class StaffClaims implements OAuth2TokenCustomizer<JwtEncodingContext> {
 

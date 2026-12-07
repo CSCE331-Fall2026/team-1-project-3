@@ -12,13 +12,26 @@ public final class Dtos {
     }
 
     // ---- responses ----
+    /** The cashier's view of a menu item: the fields the client needs to display and ring up. 
+     * @param itemId the unique identifier for the menu item
+     * @param name the name of the menu item
+     * @param priceCents the price of the menu item in cents
+     * @param categoryId the unique identifier for the category of the menu item
+     * @param nutrition the nutritional information of the menu item
+    */
     public record MenuItem(int itemId, String name, long priceCents, int categoryId, String nutrition) {
         public static MenuItem of(MenuRecord r) {
             return new MenuItem(r.getItemID(), r.getName(), Money.toCents(r.getPrice()), r.getCategoryID(), r.getNutrition());
         }
     }
 
-    /** Manager view of a menu item: the cashier fields plus what the edit dialog needs to round-trip. */
+    /** Manager view of a menu item: the cashier fields plus what the edit dialog needs to round-trip.
+     * @param itemId the unique identifier for the menu item
+     * @param name the name of the menu item
+     * @param priceCents the price of the menu item in cents
+     * @param categoryId the unique identifier for the category of the menu item
+     * @param nutrition the nutritional information of the menu item 
+    */
     public record ManagerMenuItem(int itemId, String name, long priceCents, int categoryId, String nutrition,
             String unitSize) {
         public static ManagerMenuItem of(MenuRecord r) {
@@ -27,6 +40,14 @@ public final class Dtos {
         }
     }
 
+    /** Manager view of a stock item: the fields the edit dialog needs to round-trip. 
+     * @param inventoryId the unique identifier for the stock item
+     * @param name the name of the stock item
+     * @param stock the current stock level of the item
+     * @param minStock the minimum stock level for the item
+     * @param nextShipment the expected date of the next shipment for the item
+     * @param shelfLife the shelf life of the item
+    */
     public record Stock(int inventoryId, String name, int stock, int minStock, String nextShipment, String shelfLife) {
         public static Stock of(StockRecord r) {
             return new Stock(r.getInventoryID(), r.getName(), r.getStock(), r.getMinStock(),
@@ -41,6 +62,14 @@ public final class Dtos {
     public record Point(String label, Number value) {
     }
 
+    /** The manager's view of a receipt line: the fields needed for display and reporting. 
+     * @param receiptId the unique identifier for the receipt
+     * @param itemId the unique identifier for the menu item
+     * @param itemName the name of the menu item
+     * @param quantity the quantity of the item purchased
+     * @param lineTotalCents the total price for the line item in cents
+     * @param timestamp the timestamp of the receipt
+    */
     public record Receipt(int receiptId, int itemId, String itemName, int quantity, long lineTotalCents,
             String timestamp) {
         public static Receipt of(ReceiptRecord r) {
@@ -50,7 +79,12 @@ public final class Dtos {
         }
     }
 
-    /** status is "PENDING" or "COMPLETED"; orderId is the receipt ID. */
+    /** status is "PENDING" or "COMPLETED"; orderId is the receipt ID. 
+     * @param orderId the unique identifier for the order
+     * @param timestamp the timestamp of the order
+     * @param status the status of the order
+     * @param items the list of items in the order
+    */
     public record KitchenOrder(int orderId, String timestamp, String status, java.util.List<Line> items) {
         public record Line(int itemId, String name, int quantity) {
         }
@@ -61,6 +95,11 @@ public final class Dtos {
         }
     }
 
+    /** One bar in the Orders / Revenue charts. 
+     * @param hour the hour of the day
+     * @param orders the number of orders in that hour
+     * @param revenueCents the total revenue in cents for that hour
+    */
     public record XPoint(String hour, long orders, long revenueCents) {
         public static XPoint of(XRecord r) {
             return new XPoint(r.getHour(), r.getQuantity(), Math.round(r.getRevenue() * 100));

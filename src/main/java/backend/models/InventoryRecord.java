@@ -2,7 +2,6 @@ package backend.models;
 
 /**
  * Represents a record in the inventory system.
- * @author Ashley Hoang
  */
 public class InventoryRecord {
     private final int inventoryId;
@@ -24,7 +23,6 @@ public class InventoryRecord {
      * @param nextShipment the date of the next shipment for the inventory item
      * @param shelfLife the shelf life of the inventory item
      * @param unitSize the size of each unit of the inventory item
-     * @author Ashley Hoang
      */
     public InventoryRecord(int inventoryId, String name, String nutrition, int stock, int minStock, String nextShipment, String shelfLife, float unitSize) {
         this.inventoryId = inventoryId;
@@ -40,7 +38,6 @@ public class InventoryRecord {
     /**
      * Returns the ID of the inventory item.
      * @return the inventory ID
-     * @author Ashley Hoang
      */
     public int getInventoryId() {
         return inventoryId;
@@ -49,7 +46,6 @@ public class InventoryRecord {
     /**
      * Returns the name of the inventory item.
      * @return the inventory name
-     * @author Ashley Hoang
      */
     public String getName() {
         return name;
@@ -58,7 +54,6 @@ public class InventoryRecord {
     /**
      * Returns the nutritional information of the inventory item.
      * @return the nutrition information
-     * @author Ashley Hoang
      */
     public String getNutrition() {
         return nutrition;
@@ -67,7 +62,6 @@ public class InventoryRecord {
     /**
      * Returns the current stock level of the inventory item.
      * @return the stock level
-     * @author Ashley Hoang
      */
     public int getStock() {
         return stock;
@@ -76,7 +70,6 @@ public class InventoryRecord {
     /**
      * Returns the minimum stock level for the inventory item.
      * @return the minimum stock level
-     * @author Ashley Hoang
      */
     public int getMinStock() {
         return minStock;
@@ -85,7 +78,6 @@ public class InventoryRecord {
     /**
      * Returns the date of the next shipment for the inventory item.
      * @return the next shipment date
-     * @author Ashley Hoang
      */
     public String getNextShipment() {
         return nextShipment;
@@ -94,7 +86,6 @@ public class InventoryRecord {
     /**
      * Returns the shelf life of the inventory item.
      * @return the shelf life
-     * @author Ashley Hoang
      */
     public String getShelfLife() {
         return shelfLife;
@@ -103,7 +94,6 @@ public class InventoryRecord {
     /**
      * Returns the size of each unit of the inventory item.
      * @return the unit size
-     * @author Ashley Hoang
      */
     public float getUnitSize() {
         return unitSize;
