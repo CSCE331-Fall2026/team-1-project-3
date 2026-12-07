@@ -30,6 +30,16 @@
   Response shapes are unchanged.
 - The kitchen Stock tab polls `GET /api/kitchen/stock` every 10 s, like the Orders tab.
 
+### Manager stock and customer top sellers (#127, #128)
+- `POST /api/manager/stock` validates new ingredients: positive ID, name 1–64
+  characters, nutrition up to 128, stock and minimum stock 0–99,999,999, unit size not
+  negative. Dates accept `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS`; blank dates are stored
+  as NULL. Invalid input returns 400 and writes nothing; a taken ID returns 409. These
+  inputs used to return 500.
+- `GET /api/top-sellers` runs one query instead of loading the manager dashboard. It
+  counts only receipts up to now, only items that are active and in season today, and
+  breaks ties by lowest item ID. The response shape is unchanged.
+
 ### Database (documentation only, no schema change)
 - `receipt.status` (`order_status` enum `PENDING`/`COMPLETED`, default `PENDING`) and
   its partial index `idx_receipt_pending` are part of `DesignSql.sql`. A database built

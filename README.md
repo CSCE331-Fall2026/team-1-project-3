@@ -10,35 +10,40 @@ A publicly hosted web application for Panda Express that allows customers to ord
 - **Project board (backlog + burn-up):** https://github.com/orgs/CSCE331-Fall2026/projects/6/views/1
 
 ## Roles
-| Team Member    | Role                           |
-| -------------- | ------------------------------ |
-| Ashley Hoang   | Front-end Lead                 |
-| Sharaf Mehmood | Front-end Lead                 |
-| Pablo Almanza  | Back-end Lead                  |
-| Colby Ideker   | Back-end Lead                  |
-| Samuel Just    | Project Manager & Full-stack   |
+
+| Team Member    | Role                         |
+| -------------- | ---------------------------- |
+| Ashley Hoang   | Front-end Lead               |
+| Sharaf Mehmood | Front-end Lead               |
+| Pablo Almanza  | Back-end Lead                |
+| Colby Ideker   | Back-end Lead                |
+| Samuel Just    | Project Manager & Full-stack |
 
 ## Novel Feature
-**What it is**: Recommended items based off popularity (for customers), recommended ingredients to stock more/less based off sales (for manager)
-**Motivation**: Sometimes customers may not know what to order, a recommendation could assist them, for the customer side of things. On the other hand, for ingredient stocking recommendations, managers may lose money by buying too much of ingredients that aren’t used, or not enough of ingredients in high demand, so reports telling them what to stock more/less can be beneficial to optimizing profits. [1]
+
+**What it is:** A recommendation system that highlights the most popular available menu items in each food category based on past sales.
+
+**Motivation:** Customers may not always know what to order. Highlighting popular items helps customers make decisions and improves their overall ordering experience.
 
 ## Tech Stack
+
 - **Front-end:** React
 - **Back-end:** Java/JDBC
 - **Database:** PostgreSQL on AWS
 - **Hosting service:** Render (app), Cloudflare (docs)
 - **Authentication:** OAuth
 
-
-
 ## Running Locally
 
 **Script Prereqs:** To run the generation script, you will need openssl. To install, use the following:
+
 ```bash
 sudo apt update
 sudo apt install openssl libssl-dev
 ```
+
 For windows, instead use winget:
+
 ```bash
 winget install ShiningLight.OpenSSL.Dev
 ```
@@ -60,6 +65,7 @@ winget install ShiningLight.OpenSSL.Dev
    ```
 
 **Optional, for UI work:** while step 2 is running, start the React dev server in a second terminal for hot reload at http://localhost:5173 (`/api` is proxied to :3001):
+
 ```bash
 cd client && npm run dev
 ```
@@ -67,23 +73,29 @@ cd client && npm run dev
 ## Database Setup
 
 Scripts are in `src/sql-scripts/sql/`. Run them with `psql` (`source set-env.sh` first):
+
 ```bash
 export PGHOST=$DB_HOST PGPORT=$DB_PORT PGDATABASE=$DB_NAME PGUSER=$DB_USER PGPASSWORD=$DB_PASSWORD
 ```
 
 **Regenerate the database** (the normal workflow). It **drops every table** and reloads generated data, so never run it on a database whose data you want to keep. Run from the repository root:
+
 ```bash
 ./regen-data.sh
 ```
+
 It loads the schema (`DesignSql.sql`), then builds and runs the generator and loads its seed data (`Script.sql`). `DesignSql.sql` already defaults `receipt.status` to `PENDING`, so no further status script is needed. Seeded receipts are history, so the generator writes them as `COMPLETED`; new checkouts get the default, `PENDING`, and show up in the kitchen queue.
 
 **Verify:**
+
 ```bash
 psql -c "SELECT status, COUNT(*) FROM receipt GROUP BY status"   # only COMPLETED right after regenerating
 ```
+
 Each new checkout then adds a `PENDING` receipt until the kitchen completes it.
 
 **Database tests** (`KitchenOrdersTest`, `ReceiptStatusSchemaTest`, `DatabaseConnectionTest`) run only when `TEST_DB_URL` is set, and they **drop or wipe every table**, so point it at a throwaway local database (`localhost`/`127.0.0.1` only); otherwise they are skipped. Load the schema into it first, since some of these tests only truncate tables:
+
 ```bash
 psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -d scratch_db -f src/sql-scripts/sql/DesignSql.sql
 TEST_DB_URL=jdbc:postgresql://127.0.0.1:5432/scratch_db TEST_DB_USER=... TEST_DB_PASSWORD=... ./mvnw test
@@ -94,9 +106,11 @@ TEST_DB_URL=jdbc:postgresql://127.0.0.1:5432/scratch_db TEST_DB_USER=... TEST_DB
 Render **Web Service** → connect this repo → Runtime **Docker** (builds the root `Dockerfile`). Under Environment, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `GEN_KEY`. Render sets `PORT` itself.
 
 To test the image locally:
+
 ```bash
 docker build -t pos . && docker run --env-file .env -e PORT=8080 -p 8080:8080 pos
 ```
+
 `.env` takes plain `KEY=VALUE` lines (no `export`), unlike `set-env.sh`.
 
 The Project 2 JavaFX app is preserved at the `sprint0` tag.
