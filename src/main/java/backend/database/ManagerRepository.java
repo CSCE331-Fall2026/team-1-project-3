@@ -83,7 +83,7 @@ public final class ManagerRepository {
      * @throws Exception if any database operation fails
      * @author Ashley Hoang
      */
-    public boolean addInventoryItem(int inventoryId, String name, String nutrition, int stock, int minStock, float unitSize, String nextShipment, String shelfLife) throws Exception {
+    public boolean addInventoryItem(int inventoryId, String name, String nutrition, int stock, int minStock, float unitSize, LocalDateTime nextShipment, LocalDateTime shelfLife) throws Exception {
 
         try (Connection connection = DatabaseConnection.open()) {
             connection.setAutoCommit(false);
