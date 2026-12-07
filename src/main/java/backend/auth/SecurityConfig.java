@@ -1,10 +1,5 @@
 package backend.auth;
 
-import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
-import com.nimbusds.jose.jwk.source.JWKSource;
-import com.nimbusds.jose.proc.SecurityContext;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
@@ -12,6 +7,7 @@ import java.security.interfaces.RSAPublicKey;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,6 +38,12 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.proc.SecurityContext;
+
 
 // OAuth2 login with our own app_user accounts, no google authentication using google accounts.
 // This app is the login server, the react app is the client, and /api checks the token on every request.
@@ -51,6 +53,13 @@ public class SecurityConfig {
     public static final String CLIENT_ID = "pos-web";
 
     // oauth endpoints (/oauth2/authorize, /oauth2/token), sends you to /login if you arent logged in yet
+    /**
+     * Configures the security filter chain for the authorization server.
+     * @param http the HttpSecurity object to configure
+     * @return the security filter chain for the authorization server
+     * @throws Exception if an error occurs while configuring the security filter chain
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     @Order(1)
     SecurityFilterChain authorizationServerChain(HttpSecurity http) throws Exception {
@@ -67,6 +76,13 @@ public class SecurityConfig {
     // the api, manager stuff needs a manager token, kitchen stuff needs kitchen or manager, /api/me needs any login,
     // everything else is public for the customer kiosk
     // no sessions here since every request sends its own token
+    /**
+     * Configures the security filter chain for the API endpoints.
+     * @param http the HttpSecurity object to configure
+     * @return the security filter chain for the API endpoints
+     * @throws Exception if an error occurs while configuring the security filter chain
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     @Order(2)
     SecurityFilterChain apiChain(HttpSecurity http) throws Exception {
@@ -89,6 +105,13 @@ public class SecurityConfig {
 
     // the react app, the login form, and logout
     // logout also ends the login page session, otherwise the next login would skip the password
+    /**
+     * Configures the security filter chain for the default endpoints, including the login page and logout.
+     * @param http the HttpSecurity object to configure
+     * @return the security filter chain for the default endpoints
+     * @throws Exception if an error occurs while configuring the security filter chain
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     @Order(3)
     SecurityFilterChain defaultChain(HttpSecurity http) throws Exception {
@@ -99,12 +122,24 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Configures the password encoder for encoding and verifying passwords.
+     * @return the password encoder
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
     }
 
     // the react app, uses PKCE
+    /**
+     * Configures the registered clients for the authorization server.
+     * @param redirectUris the list of redirect URIs for the registered client
+     * @return the registered client repository
+     * @throws Exception if an error occurs while configuring the registered clients
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     RegisteredClientRepository registeredClients(@Value("${app.oauth.redirect-uris}") List<String> redirectUris) {
         ClientSettings clientSettings = ClientSettings.builder().requireProofKey(true).requireAuthorizationConsent(false).build();
@@ -122,6 +157,12 @@ public class SecurityConfig {
     }
 
     // key that signs the tokens, made new on every startup, restart logs everyone out
+    /**
+     * Configures the JWK source for signing the tokens.
+     * @return the JWK source for signing the tokens
+     * @throws Exception if an error occurs while configuring the JWK source
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     JWKSource<SecurityContext> signingKey() throws Exception {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -132,11 +173,22 @@ public class SecurityConfig {
         return new ImmutableJWKSet<>(new JWKSet(key.build()));
     }
 
+    /**
+     * Configures the JWT decoder for decoding the signed tokens.
+     * @param signingKey the JWK source for signing the tokens
+     * @return the JWT decoder
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     JwtDecoder jwtDecoder(JWKSource<SecurityContext> signingKey) {
         return OAuth2AuthorizationServerConfiguration.jwtDecoder(signingKey);
     }
 
+    /**
+     * Configures the authorization server settings.
+     * @return the authorization server settings
+     * @author Pablo Almanza, Colby Ideker
+     */
     @Bean
     AuthorizationServerSettings authorizationServerSettings() {
         return AuthorizationServerSettings.builder().build();

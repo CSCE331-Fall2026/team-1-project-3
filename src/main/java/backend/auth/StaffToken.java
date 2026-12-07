@@ -3,6 +3,7 @@ package backend.auth;
 
 import java.security.Principal;
 import java.util.Map;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -13,7 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class StaffToken {
 
-    // the app calls this before showing the signed in page, a token from before a server restart gets a 401 here
+    /**
+     * The app calls this before showing the signed in page, a token from before a server restart gets a 401 here
+     * @author Pablo Almanza, Colby Ideker
+     */
     @GetMapping("/api/me")
     public ResponseEntity<Map<String, Object>> me(Principal principal) {
         Jwt token = tokenOf(principal);
@@ -25,7 +29,10 @@ public class StaffToken {
         return ResponseEntity.ok(user);
     }
 
-    // the logged in staff member's user_id, or null if there's no token (customer kiosk)
+    /**
+     * the logged in staff member's user_id, or null if there's no token (customer kiosk)
+     * @author Pablo Almanza, Colby Ideker
+     */
     public static Integer userId(Principal principal) {
         Jwt token = tokenOf(principal);
         if (token == null) {
@@ -38,6 +45,10 @@ public class StaffToken {
         return null;
     }
 
+    /**
+     * the logged in staff member's name, or null if there's no token (customer kiosk)
+     * @author Pablo Almanza, Colby Ideker
+     */
     private static Jwt tokenOf(Principal principal) {
         if (principal instanceof JwtAuthenticationToken jwtAuth) {
             return jwtAuth.getToken();

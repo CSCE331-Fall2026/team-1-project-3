@@ -4,6 +4,7 @@ package backend.auth;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
+
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -27,6 +28,12 @@ public final class PasswordCipher {
         return new PasswordCipher(System.getenv("GEN_KEY"));
     }
 
+    /**
+     * Returns the readable version of the stored password, decrypting it if necessary.
+     * @param stored the stored password
+     * @return the readable password or the original if it cannot be decrypted
+     * @author Pablo Almanza, Colby Ideker
+     */
     public String readable(String stored) {
         if (stored == null) {
             return null;
@@ -51,6 +58,13 @@ public final class PasswordCipher {
     }
 
     // null if the key is wrong or it isnt one of ours, gcm checks the tag so a wrong key cant give a fake password
+    /**
+     * Decrypts the given blob using the provided key.
+     * @param blob the encrypted blob to decrypt
+     * @param key the key to use for decryption
+     * @return the decrypted password as a string, or null if decryption fails
+     * @author Pablo Almanza, Colby Ideker
+     */
     private static String decrypt(byte[] blob, byte[] key) {
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -67,6 +81,13 @@ public final class PasswordCipher {
     // GEN_KEY is 32 numbers 0-255 separated by spaces
     // the generator reads them in backwards (first number is the last byte) but prints a new key forwards,
     // so try both orders, whichever one decrypts is the right one
+    /**
+     * Reads the GEN_KEY and returns the corresponding byte arrays for decryption.
+     * @param genKey the GEN_KEY string containing 32 numbers separated by spaces
+     * @return a 2D byte array containing the forwards and backwards keys
+     * @throws IllegalStateException if the GEN_KEY is invalid or does not contain exactly 32 numbers
+     * @author Pablo Almanza, Colby Ideker
+     */
     private static byte[][] readKeys(String genKey) {
         if (genKey == null || genKey.isBlank()) {
             return new byte[0][];

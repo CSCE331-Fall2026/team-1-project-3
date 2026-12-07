@@ -1,5 +1,8 @@
 package backend.api;
 
+import java.sql.SQLException;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -7,14 +10,16 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.sql.SQLException;
-import java.util.Map;
-
 /** Gives the client a small JSON error instead of a stack trace. */
 @RestControllerAdvice
 public class ApiErrors {
     private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
 
+    /** Handles database exceptions and returns appropriate HTTP responses. 
+     * @param e the exception thrown during database operations
+     * @return a ResponseEntity containing an error message and the corresponding HTTP status code
+     * @author Pablo Almanza
+    */
     @ExceptionHandler({ SQLException.class, ClassNotFoundException.class })
     public ResponseEntity<Map<String, String>> database(Exception e) {
         if (e instanceof SQLException s) {
@@ -40,6 +45,11 @@ public class ApiErrors {
         return ResponseEntity.status(500).body(Map.of("error", "Database request failed"));
     }
 
+    /** Handles malformed request bodies and returns an appropriate HTTP response.
+     * @param e the exception thrown when the request body is malformed
+     * @return a ResponseEntity containing an error message and the corresponding HTTP status code
+     * @author Pablo Almanza
+    */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> malformedBody(HttpMessageNotReadableException e) {
         return ResponseEntity.badRequest().body(Map.of("error", "Malformed request body"));

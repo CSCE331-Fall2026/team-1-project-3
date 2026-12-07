@@ -3,7 +3,9 @@ package backend.api;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/** The API sends money as integer cents; the repositories use BigDecimal dollars. */
+/** The API sends money as integer cents; the repositories use BigDecimal dollars. 
+ *  @author Pablo Almanza
+*/
 final class Money {
     /** $99,999,999.99, the database price limit. */
     static final long MAX_CENTS = 9_999_999_999L;
