@@ -8,10 +8,6 @@ import backend.auth.StaffToken;
 import backend.database.CashierRepository;
 import backend.database.CashierRepository.CartLine;
 import backend.database.CashierRepository.CheckoutOutcome;
-import backend.database.ManagerRepository;
-import backend.models.ManagerData;
-import backend.models.MenuRecord;
-import backend.models.SalesRecord;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -24,11 +20,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.security.Principal;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -46,7 +40,6 @@ public class CashierApi {
     private static final Set<String> STAFF_ROLES = Set.of("ROLE_CASHIER", "ROLE_MANAGER");
 
     private final CashierRepository repository = new CashierRepository();
-    private final ManagerRepository managerRepository = new ManagerRepository();
     private final CheckoutKeys keys;
 
     /** The controller Spring creates, remembering the last {@value #MAX_KEYS} checkout keys. */
@@ -149,26 +142,15 @@ public class CashierApi {
         return lines;
     }
 
+    /** The best seller of each menu category, for the customer "Recommended" badges. */
     @GetMapping("/top-sellers")
     public List<Map<String, Object>> topSellers() throws Exception {
-        ManagerData data = managerRepository.loadDashboard();
-        Map<Integer, Integer> categoryOf = new HashMap<>();
-        for (MenuRecord m : data.getMenu()) categoryOf.put(m.getItemID(), m.getCategoryID());
-        
-        Map<Integer, SalesRecord> best = new TreeMap<>();
-        for (SalesRecord s : data.getSales()) {
-            Integer category = categoryOf.get(s.getID());
-            if (category == null) continue; 
-            SalesRecord current = best.get(category);
-            if (current == null || s.getQuantity() > current.getQuantity()) best.put(category, s);
-        }
-        
-        return best.entrySet().stream()
-            .<Map<String, Object>>map(e -> Map.of(
-                    "categoryId", e.getKey(),
-                    "id", e.getValue().getID(),
-                    "name", e.getValue().getName(),
-                    "value", e.getValue().getQuantity()))
+        return repository.loadTopSellers().stream()
+            .<Map<String, Object>>map(t -> Map.of(
+                    "categoryId", t.categoryId(),
+                    "id", t.itemId(),
+                    "name", t.name(),
+                    "value", t.sold()))
             .toList();
     }
 

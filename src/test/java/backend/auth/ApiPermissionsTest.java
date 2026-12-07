@@ -265,6 +265,7 @@ class ApiPermissionsTest {
     @Test
     void customerEndpointsArePublic() throws Exception {
         mvc.perform(get("/api/menu")).andExpect(status().isOk());
+        mvc.perform(get("/api/top-sellers")).andExpect(status().isOk());
         // empty cart is refused by CashierApi itself (400 FAILURE), not by security, and nothing is written
         mvc.perform(json(post("/api/checkout"), "{\"locationId\":1,\"items\":[]}")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.outcome").value("FAILURE"));
