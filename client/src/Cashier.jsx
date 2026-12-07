@@ -138,7 +138,7 @@ export default function Cashier({ onChangeView }) {
 
   const column = (category, label) => (
     <section className={COL}>
-      <h3 className={COL_TITLE}>{label}</h3>
+      <h2 className={COL_TITLE}>{label}</h2>
       {menu.filter((r) => r.categoryId === category).map((r) => (
         <button key={r.itemId} className={isSelected(r) ? SELECTED : ""} onClick={() => pressMenuItem(r)}>
           {r.name}
@@ -149,6 +149,7 @@ export default function Cashier({ onChangeView }) {
 
   return (
     <div className="flex flex-col items-center gap-2 h-screen [&_button]:text-[20px] [&_button]:min-h-[30px]">
+      
       <nav className="flex w-full bg-brand" role="tablist">
         <div className="p-3">
           <img alt="Panda Express Logo" className="size-14"src={pandaImg}/>
@@ -161,9 +162,13 @@ export default function Cashier({ onChangeView }) {
         </div>
       </nav>
 
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <h1 style={{ fontSize: "24px", fontWeight: "bold" }}>Cashier View</h1>
+      </div>
+
       <div className="grid grid-cols-[repeat(4,1fr)_300px] w-full flex-1 min-h-0">
         <section className={COL}>
-          <h3 className={COL_TITLE}>Size</h3>
+          <h2 className={COL_TITLE}>Size</h2>
           {Object.entries(MEAL_SIZES).map(([size, { label }]) => (
             <button key={size} className={selectedSize === size ? SELECTED : ""} onClick={() => selectSize(size)}>
               {label}
@@ -180,7 +185,7 @@ export default function Cashier({ onChangeView }) {
 
         <aside className="flex flex-col gap-[5px] min-h-0">
           <fieldset className={`${COL} flex-1 items-stretch`} disabled={locked}>
-            {menuStatus === "ready" && <p className="mt-2.5 text-[22px] font-bold">Total Price: {money(total)}</p>}
+            {menuStatus === "ready" && <h3 className="mt-2.5 text-[22px] font-bold">Total Price: {money(total)}</h3>}
             {cartLines.map((line) => (
               <div className="flex gap-[5px] items-center" key={line.id}>
                 {/* Unchecking removes the line, as in the original */}

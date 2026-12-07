@@ -6,23 +6,28 @@
   <title>Login</title>
   <style>
     body { margin: 0; font-family: system-ui, sans-serif; }
-    form { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+    form { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
     button, .back { font: inherit; font-size: 15px; font-weight: bold; background-color: #D61927; color: white; padding: 10px;
-                    border: 1px solid white; border-radius: 5px; cursor: pointer; text-decoration: none }
+                    border: 1px solid white; border-radius: 5px; cursor: pointer; text-decoration: none; }
+    button { margin-top: 20px; }
     button:hover, .back:hover {  background-color: #b12227; }
     input { width: 15%; padding: 10px; }
     .login { font-weight: bold; font-size:30px; }
   </style>
 </head>
 <body>
-  <form method="post" action="/login">
-    <div class="login">Login</div>
-    <input name="username" placeholder="Username" autofocus />
-    <input name="password" type="password" placeholder="Password" />
-    <input type="hidden" name="{{csrfName}}" value="{{csrfValue}}" />
-    <button type="submit">ENTER</button>
-    <a class="back" href="/">BACK</a>
-    {{message}}
-  </form>
+  <main>
+    <form method="post" action="/login">
+        <h1 class="login">Login</h1>
+        <label for="username">Username:</label>
+        <input name="username" id="username" placeholder="Username" autofocus="">
+        <label for="password">Password:</label>
+        <input name="password" type="password" id="password" placeholder="Password">
+        <input type="hidden" name="{{csrfName}}" value="{{csrfValue}}" />
+        <button type="submit">ENTER</button>
+        <a class="back" href="/">BACK</a>
+        {{message}}
+    </form>
+  </main>
 </body>
 </html>

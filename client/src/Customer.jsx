@@ -212,7 +212,7 @@ export default function Customer({ onChangeView }) {
 
   const grid = (category, label, ref) => (
     <section ref={ref} className="flex flex-col">
-      <h3 className={GRID_TITLE}>{label}</h3>
+      <h1 className={GRID_TITLE}>{label}</h1>
       <div className={GRID}>
         {menu.filter((r) => r.categoryId === category).map((r) => {
         const imageSrc = images[`/src/resources/${r.name.replace(/\s+/g, "")}.avif`];
@@ -233,13 +233,13 @@ export default function Customer({ onChangeView }) {
     const progress = mealProgressText(category);
     return (
     <section ref={ref} className="flex flex-col">
-      <h3 className={MEAL_GRID_TITLE}>{label}
+      <h1 className={MEAL_GRID_TITLE}>{label}
         {progress && (
           <span className="text-[18px] font-normal">
             {progress}
           </span>
         )}
-      </h3>
+      </h1>
       <div className={GRID}>
             {menu.filter((r) => r.categoryId === category).map((r) => {
           const imageSrc = images[`/src/resources/${r.name.replace(/\s+/g, "")}.avif`];
@@ -301,7 +301,6 @@ export default function Customer({ onChangeView }) {
         </div>
       </nav>
       
-      
       <main className="relative flex-1 min-w-0 min-h-0 overflow-y-auto">
         {mealDetails ? (
         <div className="">
@@ -331,7 +330,7 @@ export default function Customer({ onChangeView }) {
         </div> ) : 
         ( <>
         <section ref={mealRef} className="flex flex-col">
-          <h3 className={GRID_TITLE}>Meals</h3>
+          <h1 className={GRID_TITLE}>Meals</h1>
           <div className={`${GRID} !grid-cols-3`}>
           {Object.entries(MEAL_SIZES).map(([size, { label }]) => (
             <button key={size} className={MENU_TILE} onClick={() => selectSize(size)}>
@@ -353,7 +352,7 @@ export default function Customer({ onChangeView }) {
 
         <aside className="flex w-[360px] shrink-0 flex-col gap-[5px] min-h-0 overflow-y-auto p-3">
           <fieldset className={`${COL} flex-1 items-stretch`} disabled={locked}>
-            {menuStatus === "ready" && <p className="mt-2.5 text-[22px] font-bold">Total Price: {money(total)}</p>}
+            {menuStatus === "ready" && <h2 className="mt-2.5 text-[22px] font-bold">Total Price: {money(total)}</h2>}
             {cartLines.map((line) => (
               <div className="flex flex-col gap-[5px] items-center border-1 shadow-lg border-gray-200 px-5 py-2" key={line.id}>
                 {/* Unchecking removes the line, as in the original */}
